@@ -1,0 +1,25 @@
+{
+  "compilerOptions": {
+    "module": "commonjs",
+    "esModuleInterop": true,
+    "noImplicitAny": false, // Set to false to stop the 'any' type panic
+    "allowJs": true,        // CRITICAL: This allows TS to import JS files
+    "checkJs": false,       // Don't report errors inside the JS files
+    "removeComments": true,
+    "preserveConstEnums": true,
+    "sourceMap": true,
+    "skipLibCheck": true,
+    "target": "es2017",
+    "outDir": "lib",
+    "rootDir": "src",
+    "lib": ["es2017", "dom"],
+    "types": ["node"]
+  },
+  "include": ["src/index.ts"],
+  "exclude": [
+    "node_modules",
+    ".eslintrc.ts",
+    "unlock-symmetry.js",
+    "src/**/*.spec.ts"
+  ]
+}

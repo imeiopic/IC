@@ -53,7 +53,7 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import { CButton } from '@coreui/vue';
-import ImeDragDrop from './ImeDragDrop.vue'; // Assuming ImeDragDrop is in the same directory
+import ImeDragDrop from './DragDrop.vue';
 import {
   getStorage,
   ref as storageRef,

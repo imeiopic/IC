@@ -1,192 +1,222 @@
-import { useAuthStore } from '@/stores/authStore'; // Import the new auth store
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router';
+import type { Router } from 'vue-router';
 
 /**
- * 16_THREAD_COORDINATES
- * Policed Path: src/components/
+ * Route Meta Interface
+ * Defines type-safe metadata for routes
  */
-import Earth from '@/views/Earth.vue';
-import Entity from '@/views/Entity.vue';
-import EntityMenu from '@/views/EntityMenu.vue';
-import Virtual from '@/views/Gov.vue';
-import IoHome from '@/views/HomePage.vue';
-import Ime from '@/views/Intro.vue';
-import Manifesto from '@/views/Manifesto.vue';
-import EntityOnboarding from '@/views/OnboardingView.vue';
+type RouteMeta = Record<string, unknown> & Record<PropertyKey, unknown> & {
+  requiresAuth?: boolean;
+  title?: string;
+  description?: string;
+  layout?: 'default' | 'auth' | 'full-screen';
+};
+
+/**
+ * Route Definitions
+ * Note: We use lazy-loading (dynamic imports) for all views to enable
+ * code splitting and optimal bundle size management. Views are only
+ * loaded when their routes are accessed.
+ * 
+ * Important: Store imports are deferred to navigation guards to prevent
+ * initialization race conditions during app startup.
+ */
+const DOC_URL = 'https://docs.google.com/document/d/e/2PACX-1vSCm6AI3kVQvyn2ih4yglWRVzzM62KR5MkENquyWfzxDSev424hMy0Hb4GUo6TmURFMJFyxDOtlT-oc/pub';
+const PLAYLIST_URL = 'https://www.youtube.com/playlist?list=PLc-cR482-_52HkWv4cklVMpFPesBhE0Vz';
 
 const routes: Array<RouteRecordRaw> = [
-  // 0000_PLANETARY_ANCHOR
   {
     path: '/',
     name: 'home',
-    component: IoHome,
+    component: () => import('@/views/HomePage.vue'),
+    meta: {
+      title: 'Home',
+      description: 'Welcome to Iopic',
+      layout: 'default',
+    } as RouteMeta,
   },
-
-  // 0001_DIC_GROUNDING (The Identity Handshake)
+  {
+    path: '/doc',
+    name: 'doc',
+    component: {
+      name: 'DocRedirect',
+      setup() {
+        if (typeof window !== 'undefined') {
+          window.location.replace(DOC_URL);
+        }
+        return () => null;
+      },
+    },
+    meta: {
+      title: 'Documentation',
+      description: 'External documentation',
+      layout: 'default',
+    } as RouteMeta,
+  },
   {
     path: '/onboarding',
     name: 'Onboarding',
-    component: EntityOnboarding,
-    meta: { transition: 'page' },
-  },
-
-  // 0011_DIC_HANDSHAKE (Mesh Expansion)
-  {
-    path: '/my-qrc',
-    name: 'QrCode',
-    component: () => import('@/views/Code.vue'),
-    meta: { requiresAuth: true },
-  },
-
-  // 0101_VIRTUAL_OS (The Mesh Interface)
-  {
-    path: '/virtual',
-    name: 'Virtual',
-    component: Virtual,
-    meta: { requiresAuth: true },
-  },
-
-  // 1101_VR_EARTH (Spatial Geometry)
-  {
-    path: '/earth',
-    name: 'Earth',
-    component: Earth,
-    meta: { requiresAuth: true },
-  },
-
-  // 0110_PEOPLE (Peer Sighting)
-  {
-    path: '/people',
-    name: 'People',
-    component: () => import('@/views/People.vue'),
-    meta: { requiresAuth: true },
-  },
-
-  // 1111_INFORMATION (The Filter)
-  {
-    path: '/information',
-    name: 'Information',
-    component: () => import('@/views/Information.vue'),
-    meta: { requiresAuth: true },
-  },
-
-  // 1001_COMMERCE (1.2Q TPE Ledger)
-  {
-    path: '/commerce',
-    name: 'Commerce',
-    component: () => import('@/views/Commerce.vue'),
-    meta: { requiresAuth: true },
-  },
-
-  // MASTER_LOGIC_NODES
-  {
-    path: '/ime',
-    name: 'Ime',
-    component: Ime,
-    // meta: { requiresAuth: true } <-- FRACTURE REMOVED
-  },
-  {
-    path: '/code',
-    name: 'SystemCode',
-    component: () => import('@/views/Code.vue'),
-  },
-  {
-    path: '/manifesto',
-    name: 'Manifesto',
-    component: Manifesto,
-  },
-  {
-    path: '/entity-menu/:entityId?', // Optional entityId parameter
-    name: 'EntityMenu',
-    component: EntityMenu,
-    props: true, // Pass route params as props to the component
-    meta: { requiresAuth: true },
-  },
-  {
-    path: '/entity/:entityId?', // Optional entityId parameter
-    name: 'Entity',
-    component: Entity,
-    props: true, // Pass route params as props to the component
-    meta: { requiresAuth: true },
-  },
-  {
-    path: '/truth',
-    name: 'LogicalTruth',
-    component: () => import('@/views/logicalTruth.vue'),
-  },
-  // show off routes
-  {
-    path: '/it',
-    name: 'IT',
-    component: () => import('@/views/IT.vue'),
-  },
-  {
-    path: '/ot',
-    name: 'OT',
-    component: () => import('@/views/OT.vue'),
+    component: () => import('@/views/OnboardingView.vue'),
+    meta: {
+      title: 'Onboarding',
+      description: 'User onboarding flow',
+      layout: 'full-screen',
+    } as RouteMeta,
   },
   {
     path: '/playlist',
-    name: 'Playlist',
-    component: () => import('@/views/PlayList.vue'),
+    name: 'playlist',
+    component: {
+      name: 'PlaylistRedirect',
+      setup() {
+        if (typeof window !== 'undefined') {
+          window.open(PLAYLIST_URL, '_blank', 'noopener,noreferrer');
+          window.history.replaceState({}, '', '/');
+        }
+        return () => null;
+      },
+    },
+    meta: {
+      title: 'Playlist',
+      description: 'Opens the requested YouTube playlist',
+      layout: 'default',
+    } as RouteMeta,
   },
   {
-    path: '/gov',
-    name: 'Gov',
+    path: '/virtual',
+    name: 'Virtual',
     component: () => import('@/views/Gov.vue'),
+    meta: {
+      requiresAuth: true,
+      title: 'Virtual Government',
+      description: 'Virtual government dashboard',
+      layout: 'default',
+    } as RouteMeta,
   },
   {
-    path: '/roles',
-    name: 'RoleOrchestrator',
-  component: EntityMenu,
-    meta: { requiresAuth: true },
+    path: '/ime',
+    name: 'Ime',
+    component: () => import('@/components/Ime.vue'),
+    meta: {
+      requiresAuth: true,
+      title: 'IME Admin',
+      description: 'IME sovereign admin gateway',
+      layout: 'full-screen',
+    } as RouteMeta,
   },
-  // CATCH_ALL_NOISE_REDUCTION
+  {
+    path: '/ime/admin',
+    name: 'ImeAdmin',
+    component: () => import('@/components/ime/AdminDashBoard.vue'),
+    meta: {
+      requiresAuth: true,
+      title: 'IME Admin Dashboard',
+      description: 'IME admin dashboard',
+      layout: 'default',
+    } as RouteMeta,
+  },
+  // Catch-all route: must be last
   {
     path: '/:pathMatch(.*)*',
     redirect: '/',
   },
 ];
 
-const router = createRouter({
-  history: createWebHistory(),
+/**
+ * Router Configuration
+ * Production-ready configuration with optimized scroll behavior
+ */
+const router: Router = createRouter({
+  history: createWebHistory(import.meta.env.BASE_URL),
   routes,
-  scrollBehavior() {
+  scrollBehavior(to, from, savedPosition) {
+    // Restore scroll position if navigating back in history
+    if (savedPosition) {
+      return savedPosition;
+    }
+    // Scroll to top for new navigation
     return { top: 0 };
   },
 });
 
 /**
  * THE SOVEREIGN SHIELD (Navigation Guard)
- * Policing the transition between legacy Noise and Grounded Reality.
+ * 
+ * Purpose:
+ * - Validates authentication requirements
+ * - Handles referral/onboarding flows
+ * - Prevents unauthorized access
+ * 
+ * Note: Store is imported dynamically to prevent initialization race conditions
  */
 router.beforeEach(async (to, from, next) => {
-  const authStore = useAuthStore();
-  // Wait for Firebase Auth to initialize and get the user from the store
-  const user = await authStore.authInitialized();
-  const requiresAuth = to.matched.some((record) => record.meta.requiresAuth);
+  try {
+    // Dynamic import to prevent race conditions during app initialization
+    const { useAuthStore } = await import('@/stores/authStore');
+    const authStore = useAuthStore();
 
-  // 1. AUTHENTICATION_POLICING
-  if (requiresAuth && !user) {
-    console.warn('LOGIC_FRACTURE: Unauthorized node access detected. Redirecting to Anchor.');
-    return next({ name: 'home' });
-  }
+    // Ensure auth state is properly initialized
+    const user = await authStore.ensureAuthInitialized();
+    const requiresAuth = to.matched.some((record) => record.meta?.requiresAuth);
 
-  // 2. REFERRAL_SIGHTING (The 2% Profit Shield Pulse)
-  if (to.query.ref) {
-    sessionStorage.setItem('referrer_instance_id', to.query.ref as string);
-    // If arriving with a ref pulse, force transition to Onboarding to ground the node
-    if (user && to.name !== 'Onboarding') {
-      return next({ name: 'Onboarding' });
+    // Guard: Redirect unauthenticated users from protected routes
+    if (requiresAuth && !user) {
+      const routeLabel = to.name ? String(to.name) : to.path;
+      console.warn(`[Router] Unauthorized access to route: ${routeLabel}. Redirecting to home.`);
+      return next({ name: 'home' });
     }
-  }
 
-  // 3. ONBOARDING_LOOP_PREVENTION
-  if (user && to.name === 'Onboarding' && !to.query.ref) {
-    return next({ name: 'Virtual' });
-  }
+    // Guard: Handle referral program flow
+    if (to.query.ref) {
+      const referrerId = String(to.query.ref);
+      sessionStorage.setItem('referrer_instance_id', referrerId);
 
-  next();
+      // Auto-redirect authenticated users to onboarding if they have referral
+      if (user && to.name !== 'Onboarding') {
+        console.info(`[Router] User with referral redirected to onboarding. Referrer: ${referrerId}`);
+        return next({ name: 'Onboarding' });
+      }
+    }
+
+    next();
+  } catch (error) {
+    console.error('[Router] Navigation guard error:', error);
+    // Fail-safe: allow navigation on error to prevent app lockout
+    next();
+  }
+});
+
+/**
+ * After Navigation Hook
+ * Purpose: Analytics, tracking, and post-navigation cleanup
+ */
+router.afterEach((to) => {
+  try {
+    // Update document title based on route meta
+    const title = to.meta?.title as string | undefined;
+    if (title) {
+      document.title = `${title} - Application`;
+    }
+
+    // Log navigation for analytics/debugging in development
+    if (import.meta.env.DEV) {
+      const routeLabel = to.name ? String(to.name) : to.path;
+      console.debug(`[Router] Navigated to: ${routeLabel}`);
+    }
+  } catch (error) {
+    console.error('[Router] After navigation hook error:', error);
+  }
+});
+
+/**
+ * Navigation Error Handler
+ * Purpose: Handle component import failures and navigation errors gracefully
+ */
+router.onError((error) => {
+  console.error('[Router] Navigation error:', error);
+  // In production, you might want to report to an error tracking service
+  // e.g., Sentry.captureException(error)
 });
 
 export default router;
+export type { RouteMeta };

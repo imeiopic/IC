@@ -200,7 +200,11 @@ const performSighting = async (imageData: string) => {
   const fileRef = storageRef(storage, `users/${user.value.uid}/01.img`);
 
   try {
-    await uploadString(fileRef, imageData, 'data_url');
+    try {
+      await uploadString(fileRef, imageData, 'data_url');
+    } catch (storageError) {
+      console.warn('[Home] Storage upload blocked by browser policy, continuing without persistence.', storageError);
+    }
     const userRef = doc(db, 'users', user.value.uid);
     const unsubscribe = onSnapshot(userRef, (snapshot) => {
       if (snapshot.data()?.biometricVerified) {

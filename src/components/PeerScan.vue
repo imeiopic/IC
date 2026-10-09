@@ -97,6 +97,7 @@
 import { ref, onMounted, onUnmounted } from 'vue';
 import QrScanner from 'qr-scanner';
 import { useRouter } from 'vue-router';
+import { pickVideoConstraints } from '../utils/camera';
 
 const router = useRouter();
 
@@ -118,19 +119,24 @@ const startScanner = async () => {
   }
 
   try {
+    const devices = await navigator.mediaDevices.enumerateDevices();
+    const videoDevices = devices.filter((device) => device.kind === 'videoinput');
+    const constraints = pickVideoConstraints('qr', videoDevices);
+
     qrScanner.value = new QrScanner(
       videoElement.value,
       (result: any) => {
         handleScanResult(result.data);
-        stopScanner(); // Stop scanning after a successful scan
+        stopScanner();
       },
       {
-        /* Options for qr-scanner */
         highlightScanRegion: true,
         highlightCodeOutline: true,
         maxScansPerSecond: 5,
-        // You can specify preferred camera here if needed, e.g., 'environment'
-        // preferredCamera: 'environment',
+        preferredCamera: 'environment',
+        constraints: {
+          video: constraints,
+        },
       } as any
     );
 

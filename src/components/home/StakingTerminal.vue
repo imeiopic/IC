@@ -17,15 +17,13 @@
         <h3 class="text-white tiny font-bold">{{ tier.label }}</h3>
         <p class="text-zinc-400 extra-tiny mb-2">{{ tier.description }}</p>
         
-        <CButton
-          color="info"
-          variant="outline"
-          class="w-100 py-2 extra-tiny font-black italic shadow-info"
-          :disabled="isProcessing"
+        <button
+          class="btn btn-outline-info w-100 py-2 extra-tiny font-black italic shadow-info"
+          :disabled="isProcessing || isLoading"
           @click="initiateStripeCheckout(tier)"
         >
-          Ground {{ tier.amount }} IO$
-        </CButton>
+          {{ isProcessing ? 'CONNECTING...' : `Ground ${tier.amount} IO$` }}
+        </button>
       </div>
     </div>
   </div>
@@ -33,11 +31,13 @@
 
 <script setup lang="ts">
 import { ref, onMounted } from 'vue';
-import { CButton } from '@coreui/vue';
 import { loadStripe } from '@stripe/stripe-js';
-import { callFirebaseFunction } from '@/api';
-import { app } from '@/firebase';
+import { functions } from '@/firebase'; // Use centralized functions instance
+import { httpsCallable } from 'firebase/functions';
 import * as Sentry from '@sentry/vue';
+
+// Pre-load Stripe promise outside component to avoid redundant COEP-heavy loads
+const stripePromise = loadStripe(import.meta.env.VITE_STRIPE_PUBLIC_KEY);
 
 interface StakeTier {
   id: string;
@@ -53,11 +53,15 @@ const isLoading = ref(false);
 const isProcessing = ref(false);
 const errorMsg = ref('');
 
-// 1. Fetch available tiers from backend
+// 1. Properly initialize Firebase callable functions
+const getTiersCallable = httpsCallable(functions, 'getIopicTiers');
+const createCheckoutCallable = httpsCallable(functions, 'createStripeCheckoutSession');
+
 const fetchStakeTiers = async () => {
   isLoading.value = true;
   try {
-    tiers.value = await callFirebaseFunction<void, StakeTier[]>(app, 'getIopicTiers');
+    const result = await getTiersCallable();
+    tiers.value = result.data as StakeTier[];
   } catch (err: any) {
     console.error('STAKE_TIER_FRACTURE:', err);
     errorMsg.value = 'CRITICAL: Failed to load stake tiers.';
@@ -67,18 +71,20 @@ const fetchStakeTiers = async () => {
   }
 };
 
-// 2. Stripe Checkout Orchestration
 const initiateStripeCheckout = async (tier: StakeTier) => {
   isProcessing.value = true;
   errorMsg.value = '';
 
   try {
-    const { sessionId } = await callFirebaseFunction(app, 'createStripeCheckoutSession', {
-      priceId: tier.priceId,
-    });
+    // Call function properly
+    const { data }: any = await createCheckoutCallable({ priceId: tier.priceId });
+    const sessionId = data.sessionId;
 
-    const stripe = await loadStripe(import.meta.env.VITE_STRIPE_PUBLIC_KEY);
-    await stripe?.redirectToCheckout({ sessionId });
+    // Use the pre-initialized Stripe promise
+    const stripe = await stripePromise;
+    if (!stripe) throw new Error('Stripe failed to initialize');
+    
+    await stripe.redirectToCheckout({ sessionId });
   } catch (err: any) {
     errorMsg.value = 'HANDSHAKE_FRACTURE: Checkout initialization failed.';
     Sentry.captureException(err);

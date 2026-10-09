@@ -15,8 +15,8 @@
 
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted } from 'vue';
-import { Loader } from '@googlemaps/js-api-loader';
 import { db } from '@/firebase';
+import { ensureGoogleMapsLoaded } from '@/utils/googleMaps';
 import { collection, onSnapshot, query, where, Unsubscribe } from 'firebase/firestore';
 import { useAuth } from '@/composables/useAuth';
 
@@ -30,14 +30,9 @@ let unsubscribe: Unsubscribe | null = null;
 
 // Initialize Map
 const initMap = async () => {
-  const loader = new Loader({
-    apiKey: import.meta.env.VITE_GOOGLE_MAPS_API_KEY,
-    version: "weekly",
-  });
+  await ensureGoogleMapsLoaded();
 
-  const { Map } = await loader.importLibrary("maps");
-  
-  map = new Map(mapContainer.value as HTMLElement, {
+  map = new window.google.maps.Map(mapContainer.value as HTMLElement, {
     center: { lat: 0, lng: 0 },
     zoom: 2,
     styles: [ /* Add your grayscale map styles here */ ],

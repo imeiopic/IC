@@ -1,16 +1,18 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted } from 'vue';
+import { computed, onMounted, onUnmounted } from 'vue';
 import { useOrderTakerStore } from '@/stores/orderTakerStore';
-import { useUserStore } from '@/stores/userStore'; // Assuming a user store for entityId
+import { useUserStore } from '@/stores/userStore';
 
 const orderStore = useOrderTakerStore();
 const userStore = useUserStore();
 
-let unsubscribe: () => void;
+let unsubscribe: (() => void) | undefined;
+
+const entityId = computed(() => userStore.currentUser?.uid ?? userStore.userRole ?? null);
 
 onMounted(() => {
-  if (userStore.entityId) {
-    unsubscribe = orderStore.listenToPendingOrders(userStore.entityId);
+  if (entityId.value) {
+    unsubscribe = orderStore.listenToPendingOrders(entityId.value);
   }
 });
 
@@ -19,7 +21,8 @@ onUnmounted(() => {
 });
 
 const handleGrounding = (order: any) => {
-  orderStore.groundOrder(order.id, order.total, userStore.entityId);
+  if (!entityId.value) return;
+  orderStore.groundOrder(order.id, order.total, entityId.value);
 };
 </script>
 

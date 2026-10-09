@@ -13,7 +13,11 @@
 
     <main class="construction-view">
       <div class="image-frame">
-        <img src="/images/construction.jpg" alt="Logic Grounding" class="construction-img" />
+        <div class="construction-placeholder" aria-label="Logic Grounding">
+          <span>◉</span>
+          <span>◌</span>
+          <span>◎</span>
+        </div>
       </div>
       <div class="text-block">
         <h1>Symmetry Under Construction</h1>
@@ -56,16 +60,15 @@
     background: #0a0a0a;
     margin-bottom: 2.5rem;
 
-    .construction-img {
+    .construction-placeholder {
       width: 100%;
-      display: block;
-      filter: grayscale(0.5);
-    }
-  }
-
-  .text-block {
-    text-align: center;
-    h1 {
+      min-height: 240px;
+      display: grid;
+      place-items: center;
+      gap: 0.75rem;
+      color: #00e5ff;
+      font-size: 2rem;
+      letter-spacing: 1rem;
       font-size: 1.5rem;
       margin-bottom: 1rem;
       letter-spacing: 1px;

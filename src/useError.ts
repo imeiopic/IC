@@ -1,1 +1,1 @@
-export { useError } from '@composables/useError';
+export { useError } from '@/composables/useError';

@@ -1,5 +1,6 @@
 // src/services/peerGroundingService.ts
 import { useSettingStore } from '@/composable/useSettingStore';
+import { ensureGoogleMapsLoaded } from '@/utils/googleMaps';
 
 export const handlePeerHandshake = async (peerNodeId: string, telemetry: { lat: number, lng: number }) => {
   const settings = useSettingStore();
@@ -10,8 +11,7 @@ export const handlePeerHandshake = async (peerNodeId: string, telemetry: { lat: 
   }
 
   console.log(`[DIC] Establishing peer link with ${peerNodeId}...`);
-  // System triggers the functional Google Maps asset pipeline here
-  const { Map } = await google.maps.importLibrary("maps") as google.maps.MapsLibrary;
-  
+  await ensureGoogleMapsLoaded();
+
   return true;
 };

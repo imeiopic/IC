@@ -1,11 +1,17 @@
 import { execSync } from 'child_process';
 import { existsSync, readdirSync, statSync, readFileSync, renameSync, unlinkSync, writeFileSync, rmSync } from 'fs';
-import { resolve, basename } from 'path';
 import { createHash } from 'crypto';
 import { brotliCompressSync, gzipSync, constants } from 'zlib';
+import { fileURLToPath } from 'url';
+import { dirname, resolve } from 'path';
 
-// Discovery logic mirrored from verify-wasm.ts
-const distAssetsPath = resolve(__dirname, '../dist/browser/assets');
+// Define __dirname for ESM
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
+
+// Unified path: Points to the directory where Vite outputs production assets
+const distAssetsPath = resolve(__dirname, '../dist/public/assets');
+
 const wasmFiles = existsSync(distAssetsPath) 
   ? readdirSync(distAssetsPath).filter(f => f.startsWith('sovereign_wasm') && f.endsWith('.wasm'))
   : [];
@@ -23,8 +29,7 @@ if (wasmFiles.length === 0) {
   console.warn('[WASM_OPTIMIZE] No distribution artifact found. Falling back to source file optimization.');
 }
 
-// --- Cleanup stale .br, .gz, and old .wasm files ---
-// This block runs only if a distribution artifact was found, meaning Vite has already processed the WASM.
+// --- Cleanup stale artifacts ---
 if (wasmFiles.length > 0) {
   const currentWasmFilename = basename(wasmPath);
   const currentBrFilename = `${currentWasmFilename}.br`;
@@ -39,16 +44,11 @@ if (wasmFiles.length > 0) {
     f !== currentGzFilename
   );
 
-  if (staleFiles.length > 0) {
-    console.log('[WASM_OPTIMIZE] Cleaning up stale WASM-related assets:');
-    for (const staleFile of staleFiles) {
-      const fullPath = resolve(distAssetsPath, staleFile);
-      console.log(`  - Deleting ${staleFile}`);
-      rmSync(fullPath); // Using rmSync for direct deletion
-    }
+  for (const staleFile of staleFiles) {
+    console.log(`[WASM_OPTIMIZE] Cleaning stale artifact: ${staleFile}`);
+    rmSync(resolve(distAssetsPath, staleFile));
   }
 }
-// --- End Cleanup ---
 
 const getHash = (path: string) => createHash('sha256').update(readFileSync(path)).digest('hex');
 
@@ -59,46 +59,33 @@ const originalHash = getHash(wasmPath);
 console.log(`[WASM_OPTIMIZE] Targeting production artifact: ${wasmPath}`);
 
 try {
-  // Execute wasm-opt to a temporary file instead of in-place
+  // Optimization Phase
   execSync(`wasm-opt --verbose -Oz "${wasmPath}" -o "${tempPath}" --strip-debug`, { stdio: 'inherit' });
   
   if (!existsSync(tempPath)) throw new Error('Optimization failed to produce output.');
 
   const optimizedHash = getHash(tempPath);
   const sizeAfter = statSync(tempPath).size;
-  let skipUpdate = false;
 
-  if (originalHash === optimizedHash) {
-    console.log(`[WASM_OPTIMIZE] Optimization result is identical to current file. Preserving stable hash: ${optimizedHash}`);
+  if (originalHash === optimizedHash || sizeAfter > sizeBefore) {
+    console.log(`[WASM_OPTIMIZE] Optimization discarded: Result is identical or larger. Preserving original.`);
     unlinkSync(tempPath);
-    skipUpdate = true;
-  } else if (sizeAfter > sizeBefore) {
-    console.warn(`[WASM_OPTIMIZE] Warning: Optimized result (${(sizeAfter / 1024).toFixed(1)} KB) is larger than original (${(sizeBefore / 1024).toFixed(1)} KB). Discarding optimization to preserve smallest footprint.`);
-    unlinkSync(tempPath);
-    skipUpdate = true;
-  }
-
-  if (!skipUpdate) {
+  } else {
     renameSync(tempPath, wasmPath);
-    const reduction = ((1 - sizeAfter / sizeBefore) * 100).toFixed(2);
-    console.log(`[WASM_OPTIMIZE] Optimization complete.`);
-    console.log(`[WASM_OPTIMIZE] Size: ${(sizeBefore / 1024).toFixed(1)} KB -> ${(sizeAfter / 1024).toFixed(1)} KB (${reduction}% reduction)`);
+    console.log(`[WASM_OPTIMIZE] Size reduced by ${((1 - sizeAfter / sizeBefore) * 100).toFixed(2)}%`);
   }
   
-  // Generate Brotli sidecar for the production artifact
+  // Compression Phase (Sidecars for high-performance delivery)
   const finalBuffer = readFileSync(wasmPath);
-  const compressed = brotliCompressSync(finalBuffer, {
-    params: { [constants.BROTLI_PARAM_QUALITY]: 11 }
-  });
-  writeFileSync(`${wasmPath}.br`, compressed);
-  console.log(`[WASM_OPTIMIZE] Brotli compression complete: ${wasmPath}.br (${(compressed.length / 1024).toFixed(1)} KB)`);
-
-  // Generate Gzip sidecar for the production artifact
+  
+  const compressedBr = brotliCompressSync(finalBuffer, { params: { [constants.BROTLI_PARAM_QUALITY]: 11 } });
+  writeFileSync(`${wasmPath}.br`, compressedBr);
+  
   const compressedGz = gzipSync(finalBuffer, { level: 9 });
   writeFileSync(`${wasmPath}.gz`, compressedGz);
-  console.log(`[WASM_OPTIMIZE] Gzip compression complete: ${wasmPath}.gz (${(compressedGz.length / 1024).toFixed(1)} KB)`);
 
+  console.log(`[WASM_OPTIMIZE] Sidecars generated: .br and .gz`);
 } catch (error) {
-  console.error('[WASM_OPTIMIZE] Critical failure during optimization.');
+  console.error('[WASM_OPTIMIZE] Critical failure during optimization:', error);
   process.exit(1);
 }

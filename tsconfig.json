@@ -12,19 +12,18 @@
     "lib": ["ESNext", "DOM"],
     "skipLibCheck": true,
     "noEmit": true,
-    "ignoreDeprecations": "6.0",
     "baseUrl": ".",
     "paths": {
       "@/*": ["src/*"]
     },
-    "types": ["vite/client",
-      "google.maps"]
+    "types": ["vite/client", "google.maps", "node"]
   },
   "include": [
     "src/**/*.ts",
     "src/**/*.d.ts",
     "src/**/*.tsx",
-    "src/**/*.vue"
-, "logicalTruth.vue"  ],
+    "src/**/*.vue",
+    "scripts/**/*.ts"
+  ],
   "exclude": ["node_modules", "dist", "test", "**/*.spec.ts", "public", "**/*.test.ts"]
 }

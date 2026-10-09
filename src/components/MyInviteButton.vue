@@ -1,11 +1,13 @@
 <template>
   <button class="my-invite-btn" v-bind="$attrs">
-    <img src="@assets/images/invite.png" alt="Invite" />
+    <img :src="inviteImage" alt="Invite" />
     <span>Invite</span>
   </button>
 </template>
 
-<script setup lang="ts"></script>
+<script setup lang="ts">
+import inviteImage from '@/assets/images/invite.png';
+</script>
 
 <style lang="scss" scoped>
 .my-invite-btn {

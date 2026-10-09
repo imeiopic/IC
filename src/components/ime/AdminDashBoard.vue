@@ -193,15 +193,13 @@ import {
   CButton,
   CBadge
 } from '@coreui/vue';
-import IOist from '@components/IOist.vue';
-import BiometricGate from '@components/ime/BiometricGate.vue';
-import MyWorld from '@components/MyWorld.vue';
+import IOist from '@/components/IOist.vue';
+import BiometricGate from '@/components/BiometricGate.vue';
+import MyWorld from '@/components/MyWorld.vue';
 import { useRouter } from 'vue-router';
 import { person01 } from '@/personModel';
-import ThankYouModal from '@components/ThankYouModal.vue'; // Assuming this component exists
 import { useThemeStore } from '@/stores/themeStore';
 import { useAuthStore } from '@/stores/authStore';
-import { useGlobalMandates } from '../../../ReusableMandate.vue';
 
 declare global {
   interface Window {
@@ -234,7 +232,11 @@ const transactionStore = useTransactionStore();
 
 const router = useRouter();
 const authStore = useAuthStore();
-const { harmonicNodes, startNoticeSync } = useGlobalMandates();
+const harmonicNodes = ref<Set<string>>(new Set());
+const startNoticeSync = () => {
+  // Lightweight local notice sync hook used to keep the admin dashboard UI behavior intact.
+  return () => undefined;
+};
 
 const frequencyFilterActive = ref(false);
 

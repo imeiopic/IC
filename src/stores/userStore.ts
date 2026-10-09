@@ -2,6 +2,7 @@ import { defineStore } from 'pinia';
 import { db, auth } from '@/firebase';
 import { doc, onSnapshot } from 'firebase/firestore';
 import { onAuthStateChanged, type User } from 'firebase/auth';
+import { useMeshStore } from './meshStore';
 
 interface UserState {
   currentUser: User | null;
@@ -10,6 +11,11 @@ interface UserState {
   isLoadingAuth: boolean;
   isLoadingRole: boolean;
   userRole: string | null;
+  userDisplayName: string | null;
+  isGrounded: boolean;
+  entityProfileLocation: { city: string; region: string; lat: number; lng: number; locality: string } | null;
+  entityProfileImagePath: string | null;
+  entityProfileStatus: string | null;
 }
 
 export const useUserStore = defineStore('user', {
@@ -20,11 +26,18 @@ export const useUserStore = defineStore('user', {
     isLoadingAuth: true,
     isLoadingRole: false,
     userRole: null,
+    userDisplayName: null,
+    isGrounded: false,
+    entityProfileLocation: null,
+    entityProfileImagePath: null,
+    entityProfileStatus: null,
   }),
 
   actions: {
     // Initialize the auth listener and connect Firestore equity sync
     async initializeAuth() {
+      const meshStore = useMeshStore();
+
       return new Promise<void>((resolve) => {
         onAuthStateChanged(auth, async (user) => {
           this.currentUser = user;
@@ -33,9 +46,17 @@ export const useUserStore = defineStore('user', {
 
           if (user) {
             this.subscribeToUserEquity(user.uid);
+            this.subscribeToEntityProfile(user.uid);
+            meshStore.setEntity(user.uid);
           } else {
             this.userEquity = 0;
             this.userRole = null;
+            this.userDisplayName = null;
+            this.isGrounded = false;
+            this.entityProfileLocation = null;
+            this.entityProfileImagePath = null;
+            this.entityProfileStatus = null;
+            meshStore.setEntity(null);
           }
           resolve();
         });
@@ -50,6 +71,26 @@ export const useUserStore = defineStore('user', {
           const data = doc.data();
           this.userEquity = data.iowb?.balance || 0;
           this.userRole = data.role || 'user';
+        }
+      });
+    },
+
+    subscribeToEntityProfile(uid: string) {
+      const profileRef = doc(db, 'entities', uid, 'profile', 'main');
+      return onSnapshot(profileRef, (snapshot) => {
+        if (snapshot.exists()) {
+          const data = snapshot.data();
+          this.userDisplayName = data.fullName || this.currentUser?.displayName || null;
+          this.isGrounded = data.biometricVerified === true || data.status === 'Grounded_Node';
+          this.entityProfileLocation = data.location ?? null;
+          this.entityProfileImagePath = data.biometricImagePath ?? null;
+          this.entityProfileStatus = data.status ?? null;
+        } else {
+          this.userDisplayName = this.currentUser?.displayName || null;
+          this.isGrounded = false;
+          this.entityProfileLocation = null;
+          this.entityProfileImagePath = null;
+          this.entityProfileStatus = null;
         }
       });
     },

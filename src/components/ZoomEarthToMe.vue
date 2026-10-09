@@ -1,7 +1,11 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, shallowRef } from 'vue';
-import { useSettingStore } from '@/composable/useSettingStore';
-import { type GeoCoord } from '@/types/mesh';
+// @ts-ignore - resolved through Vite at runtime
+import { useSettingStore } from '../composables/useSettingStore';
+// @ts-ignore - resolved through Vite at runtime
+import { type GeoCoord } from '../types/mesh';
+// @ts-ignore - resolved through Vite at runtime
+import { ensureGoogleMapsLoaded } from '../utils/googleMaps';
 
 /**
  * COMPONENT CONTRACT:
@@ -50,12 +54,12 @@ const playSound = (freq: number) => {
  */
 const runSequence = async () => {
   try {
-    const { Map } = await google.maps.importLibrary("maps") as google.maps.MapsLibrary;
-    const mapInstance = new Map(mapRef.value!, {
+    await ensureGoogleMapsLoaded();
+    const mapInstance = new window.google.maps.Map(mapRef.value!, {
       center: { lat: 0, lng: 0 },
       zoom: 2,
       disableDefaultUI: true,
-      mapTypeId: google.maps.MapTypeId.SATELLITE,
+      mapTypeId: window.google.maps.MapTypeId.SATELLITE,
       styles: [{ featureType: 'all', elementType: 'labels', stylers: [{ visibility: 'off' }] }]
     });
 
@@ -117,7 +121,26 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
-.zoom-overlay { @apply fixed inset-0 z-[100] bg-black flex flex-col items-center justify-center; }
-.progress-bar { @apply h-1 w-full bg-zinc-800 rounded-full overflow-hidden; }
-.fill { @apply h-full bg-cyan-400 transition-all duration-500 ease-linear; }
+.zoom-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: black;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+.progress-bar {
+  height: 0.25rem;
+  width: 100%;
+  background: #27272a;
+  border-radius: 9999px;
+  overflow: hidden;
+}
+.fill {
+  height: 100%;
+  background: #22d3ee;
+  transition: width 0.5s ease-linear;
+}
 </style>

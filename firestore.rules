@@ -55,6 +55,18 @@ service cloud.firestore {
     }
 
     // ===============================================================
+    // Entity Telemetry: Sovereign Nodes
+    // ===============================================================
+
+    match /entities/{entitySUID} {
+      allow read, write: if isAuthenticated() && request.auth.uid == entitySUID;
+    }
+
+    match /entities/{entitySUID}/telemetry/{telemetryId} {
+      allow read, write: if isAuthenticated() && request.auth.uid == entitySUID;
+    }
+
+    // ===============================================================
     // Users: Sovereign Nodes
     // ===============================================================
 

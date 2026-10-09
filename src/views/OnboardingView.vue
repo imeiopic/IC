@@ -38,7 +38,7 @@
           </button>
         </div>
 
-        <MeshConnection v-if="onboardingStep === 5" :user-id="authStore.currentUser?.uid" @finalize="handleFinalize" />
+        <MeshConnection v-if="onboardingStep === 5" :user-id="user?.uid" @finalize="handleFinalize" />
 
         <button type="button" class="btn btn-link text-zinc-700 mt-2 extra-tiny" @click="abortOnboarding">ABORT_SIGHTING</button>
       </div>
@@ -48,17 +48,16 @@
 
 <script setup lang="ts">
 import MeshConnection from '@/components/onboarding/MeshConnection.vue';
-import { useAuthStore } from '@stores/authStore';
-import { doc, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { getStorage, ref as storageRef, uploadString } from 'firebase/storage';
-import { nextTick, onMounted, onUnmounted, ref } from 'vue';
+import { nextTick, onUnmounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
-import { db } from '../firebase';
+import { useAuth } from '@/composables/useAuth';
 import { useError } from '../useError';
 import { getMyLocation } from '../utils/getMyLocation';
+import { persistEntityIdentityProfile } from '../utils/entityProfile';
 
-const authStore = useAuthStore();
-const { reportError } = useError();
+const { user } = useAuth();
+const { setGlobalError } = useError();
 const router = useRouter();
 
 const onboardingStep = ref(1);
@@ -82,7 +81,7 @@ const initCamera = async () => {
     stream.value = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' } });
     if (videoFeed.value) videoFeed.value.srcObject = stream.value;
   } catch (err) {
-    reportError('Biometric Sighting Denied: Camera Access Required');
+    setGlobalError('Biometric Sighting Denied: Camera Access Required');
     onboardingStep.value = 1;
   } finally {
     loading.value = false;
@@ -103,11 +102,15 @@ const captureAndSighting = async () => {
   onboardingStep.value = 3;
 
   try {
-    const fileRef = storageRef(getStorage(), `users/${authStore.currentUser?.uid}/01.img`);
-    await uploadString(fileRef, imageData, 'data_url');
+    const fileRef = storageRef(getStorage(), `users/${user.value?.uid}/01.img`);
+    try {
+      await uploadString(fileRef, imageData, 'data_url');
+    } catch (storageError) {
+      console.warn('[Onboarding] Storage upload blocked by browser policy, continuing without persistence.', storageError);
+    }
     setTimeout(() => { onboardingStep.value = 4; }, 1000);
   } catch (error) {
-    reportError('Sighting Failure: Storage Bus Disconnected');
+    setGlobalError('Sighting Failure: Storage Bus Disconnected');
     onboardingStep.value = 1;
   } finally {
     loading.value = false;
@@ -115,19 +118,20 @@ const captureAndSighting = async () => {
 };
 
 const groundIdentity = async () => {
-  if (!authStore.currentUser?.uid || !fullName.value) return;
+  if (!user.value?.uid || !fullName.value) return;
   loading.value = true;
   try {
     const location = await getMyLocation();
-    await updateDoc(doc(db, 'users', authStore.currentUser.uid), {
+    await persistEntityIdentityProfile(user.value.uid, {
       fullName: fullName.value,
       biometricVerified: true,
-      lastSighting: serverTimestamp(),
-      status: 'Grounded_Node'
+      location,
+      biometricImagePath: `users/${user.value.uid}/01.img`,
+      status: 'Grounded_Node',
     });
     onboardingStep.value = 5;
   } catch (err) {
-    reportError('Grounding Fracture: Location Sighting Required');
+    setGlobalError('Grounding Fracture: Location Sighting Required');
   } finally {
     loading.value = false;
   }

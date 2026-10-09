@@ -43,6 +43,19 @@
             </h3>
             <p class="tiny text-zinc-500 font-mono tracking-widest mb-4">{{ userId }}</p>
 
+            <div class="identity-meta mb-4 border border-zinc-800 rounded p-3 bg-black text-start">
+              <div class="tiny text-zinc-500 uppercase mb-2">Identity_Profile</div>
+              <div class="small text-zinc-300 mb-1">
+                <span class="text-info">Status:</span> {{ userStore.entityProfileStatus || 'PENDING' }}
+              </div>
+              <div class="small text-zinc-300 mb-1">
+                <span class="text-info">Location:</span> {{ formattedLocation }}
+              </div>
+              <div class="small text-zinc-300">
+                <span class="text-info">Image:</span> {{ userStore.entityProfileImagePath || 'NO_BIOMETRIC_CAPTURE' }}
+              </div>
+            </div>
+
             <div class="biometric-stats d-flex justify-content-around border-top border-zinc-800 pt-4">
               <div class="stat">
                 <div class="tiny text-zinc-600 uppercase">Mesh_Status</div>
@@ -152,6 +165,12 @@ const formattedAnchorTier = computed(() => {
   if (!userStore.anchorTier) return 'UNGROUNDED_THREAD';
   // Replaces underscores with spaces for cleaner UI display (e.g., 'Sovereign_Apex' -> 'Sovereign Apex')
   return userStore.anchorTier.replace(/_/g, ' ').toUpperCase();
+});
+
+const formattedLocation = computed(() => {
+  const location = userStore.entityProfileLocation;
+  if (!location) return 'LOCATION_PENDING';
+  return `${location.city || 'UNKNOWN'}, ${location.region || 'UNKNOWN'}`;
 });
 
 // Sets the grounding date context. Replaces static legacy dates with framework standard.

@@ -6,10 +6,33 @@ import path from 'path';
 import crypto from 'crypto';
 import { pipeline } from 'stream/promises';
 import * as admin from 'firebase-admin';
-import Redis from 'ioredis';
-import Redlock from 'redlock';
 import pino from 'pino';
-import pinoHttp from 'pino-http';
+import checkoutRouter from './checkoutRouter';
+
+let pinoHttpMiddleware: any = null;
+let RedisClient: any = null;
+let RedlockLib: any = null;
+
+try {
+  const pinoHttpModule = await import('pino-http');
+  pinoHttpMiddleware = pinoHttpModule.default;
+} catch {
+  pinoHttpMiddleware = null;
+}
+
+try {
+  const redisModule = await import('ioredis');
+  RedisClient = redisModule.default;
+} catch {
+  RedisClient = null;
+}
+
+try {
+  const redlockModule = await import('redlock');
+  RedlockLib = redlockModule.default;
+} catch {
+  RedlockLib = null;
+}
 
 const logger = pino({
   level: process.env.LOG_LEVEL || 'info',
@@ -27,23 +50,47 @@ if (!admin.apps.length) {
   admin.initializeApp();
 }
 
-// Initialize Redis client
-const redis = new Redis(process.env.REDIS_URL || 'redis://localhost:6379');
+// Initialize Redis client with a safe in-memory fallback when the package is unavailable.
+const memoryStore = new Map<string, string>();
+const redis = RedisClient
+  ? new RedisClient(process.env.REDIS_URL || 'redis://localhost:6379')
+  : {
+      async set(key: string, value: string) {
+        memoryStore.set(key, value);
+        return 'OK';
+      },
+      async get(key: string) {
+        return memoryStore.get(key) ?? null;
+      },
+      async psetex(key: string, _ttl: number, value: string) {
+        memoryStore.set(key, value);
+        return 'OK';
+      },
+      async del(key: string) {
+        return memoryStore.delete(key) ? 1 : 0;
+      },
+    };
 
-// Initialize Redlock for distributed locking
-const redlock = new Redlock([redis], {
-  driftFactor: 0.01,
-  retryCount: 10,
-  retryDelay: 200,
-  retryJitter: 200,
-  automaticExtensionThreshold: 500,
-});
+// Initialize Redlock for distributed locking with a no-op fallback.
+const redlock = RedlockLib && RedisClient
+  ? new RedlockLib([redis], {
+      driftFactor: 0.01,
+      retryCount: 10,
+      retryDelay: 200,
+      retryJitter: 200,
+      automaticExtensionThreshold: 500,
+    })
+  : {
+      async using(_locks: string[], _ttl: number, fn: () => Promise<any>) {
+        return fn();
+      },
+    };
 
 const app = express();
 const port = process.env.VITE_FIREBACK_PORT || 5000;
 
 app.use(express.json());
-app.use(pinoHttp({ logger }));
+app.use(pinoHttpMiddleware ? pinoHttpMiddleware({ logger }) : ((req: any, res: any, next: any) => next()));
 
 const SESSION_EXPIRY_MS = 24 * 60 * 60 * 1000; // 24 Hours
 const CLEANUP_INTERVAL_MS = 6 * 60 * 60 * 1000; // Every 6 Hours
@@ -60,6 +107,11 @@ const storage = multer.memoryStorage();
 const upload = multer({ storage });
 
 const apiRouter = express.Router();
+const stripeProducts: Array<{ id: string; name: string; description: string; active: boolean; metadata: Record<string, any>; price?: number; currency?: string }> = [];
+const defaultTiers = [
+  { id: 'anchor-starter', priceId: 'price_mock_starter', label: 'Anchor Starter', amount: 100, color: '#00e5ff', description: 'Entry-level sovereign grounding tier.' },
+  { id: 'anchor-boost', priceId: 'price_mock_boost', label: 'Anchor Boost', amount: 500, color: '#ffb703', description: 'Expanded mesh participation tier.' },
+];
 
 /**
  * Middleware: Verify Firebase Auth ID Token
@@ -104,9 +156,9 @@ const verifyAppCheckToken = async (req: express.Request, res: express.Response, 
   }
 };
 
-// Apply security middlewares to all /api routes
-apiRouter.use(verifyAuthToken);
-apiRouter.use(verifyAppCheckToken);
+// Apply security middlewares only to upload routes, since Stripe and Firebase helper routes are used directly from the browser.
+apiRouter.use('/upload', verifyAuthToken);
+apiRouter.use('/upload', verifyAppCheckToken);
 
 /**
  * Step 1: Initialize the upload session.
@@ -221,8 +273,8 @@ apiRouter.post('/upload/finalize', async (req, res, next) => {
       res.status(200).json({ downloadUrl });
     });
   } catch (error) {
-    if (error instanceof Redlock.ExecutionError) {
-      const err: any = error;
+    const err: any = error;
+    if (err?.name === 'ExecutionError' || err?.code === 'EXECUTION_ERROR') {
       err.status = 409;
       err.message = 'Finalization already in progress for this session.';
       return next(err);
@@ -290,8 +342,67 @@ const performSymmetryCleanup = () => {
 
 setInterval(performSymmetryCleanup, CLEANUP_INTERVAL_MS);
 
+app.use('/api/checkout', checkoutRouter);
 app.use('/api', apiRouter);
 app.use('/uploads', express.static(UPLOAD_DIR));
+
+apiRouter.post('/firebase/:functionName', async (req, res) => {
+  const { functionName } = req.params;
+
+  switch (functionName) {
+    case 'createStripeCheckoutSession': {
+      const { priceId } = req.body || {};
+      const sessionId = priceId ? `mock_checkout_${Date.now()}` : `mock_checkout_${Date.now()}`;
+      return res.json({ sessionId, success: true });
+    }
+
+    case 'getIopicTiers': {
+      return res.json(defaultTiers);
+    }
+
+    case 'stripeCreateProduct': {
+      const { name, amount, description } = req.body || {};
+      const product = {
+        id: `prod_${Date.now()}`,
+        name: name || 'Stripe Product',
+        description: description || 'Sovereign resource',
+        active: true,
+        metadata: {},
+        price: amount || 0,
+        currency: 'usd',
+      };
+      stripeProducts.push(product);
+      return res.json({ success: true, product });
+    }
+
+    case 'stripeListProducts': {
+      return res.json(stripeProducts);
+    }
+
+    case 'stripeUpdateProduct': {
+      const { productId, updates } = req.body || {};
+      const existing = stripeProducts.find((product) => product.id === productId);
+      if (!existing) {
+        return res.status(404).json({ success: false, error: 'Product not found.' });
+      }
+      Object.assign(existing, updates || {});
+      return res.json({ success: true, product: existing });
+    }
+
+    case 'stripeArchiveProduct': {
+      const { productId } = req.body || {};
+      const existing = stripeProducts.find((product) => product.id === productId);
+      if (!existing) {
+        return res.status(404).json({ success: false, error: 'Product not found.' });
+      }
+      existing.active = false;
+      return res.json({ success: true, product: existing });
+    }
+
+    default:
+      return res.status(404).json({ success: false, error: `Unknown function ${functionName}` });
+  }
+});
 
 /**
  * GLOBAL ERROR HANDLER

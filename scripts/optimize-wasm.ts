@@ -3,23 +3,29 @@ import { existsSync, readdirSync } from 'fs';
 import { dirname, join, resolve } from 'path';
 import { fileURLToPath } from 'url';
 
-const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const distAssetsDir = resolve(projectRoot, 'dist', 'browser', 'assets');
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
+
+const projectRoot = resolve(__dirname, '..');
+const distAssetsDir = resolve(projectRoot, 'dist', 'public', 'assets');
 
 if (!existsSync(distAssetsDir)) {
-  console.log('[WASM_OPTIMIZE] dist/browser/assets does not exist yet. Skipping WASM optimization.');
+  console.log('[WASM_OPTIMIZE] dist/public/assets does not exist yet. Skipping WASM optimization.');
   process.exit(0);
 }
 
 const wasmFiles = readdirSync(distAssetsDir).filter((file) => file.endsWith('.wasm'));
+
+// Corrected path reference in the error message below
 if (wasmFiles.length === 0) {
-  console.log('[WASM_OPTIMIZE] No WASM files found in dist/browser/assets. Skipping optimization.');
+  console.log('[WASM_OPTIMIZE] No WASM files found in dist/public/assets. Skipping optimization.');
   process.exit(0);
 }
 
 const command = process.platform === 'win32' ? 'wasm-opt.cmd' : 'wasm-opt';
 
 console.log(`[WASM_OPTIMIZE] Found ${wasmFiles.length} WASM file(s) to optimize.`);
+
 for (const wasmFile of wasmFiles) {
   const filePath = join(distAssetsDir, wasmFile);
   try {
@@ -27,12 +33,11 @@ for (const wasmFile of wasmFiles) {
     execFileSync(command, ['-Oz', filePath, '-o', filePath], {
       stdio: 'inherit',
       cwd: projectRoot,
-      shell: process.platform === 'win32', // Necessary on some Windows setups to find .cmd files
+      shell: process.platform === 'win32',
     });
   } catch (error: any) {
-    console.warn(`[WASM_OPTIMIZE] Warning: Failed to optimize ${wasmFile}. Is 'wasm-opt' installed?`, error.message || error);
-    console.error(`[WASM_OPTIMIZE] Error: Failed to optimize ${wasmFile}.`, error.message || error);
-    console.log('[WASM_OPTIMIZE] Continuing build without WASM optimization.');
+    console.error(`[WASM_OPTIMIZE] Failed to optimize ${wasmFile}. Ensure 'wasm-opt' is installed and in your PATH.`);
+    process.exit(1); // Exit with error if optimization fails to prevent deploying unoptimized assets
   }
 }
 

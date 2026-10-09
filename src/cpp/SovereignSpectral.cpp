@@ -44,7 +44,6 @@ extern "C" {
 
         float average_energy = energy_sum / length;
         float resonance = fabsf(harmonic_weight) / (energy_sum + 1e-6f);
-
         return std::clamp(resonance * average_energy * 100.0f, 0.0f, 1.0f);
     }
 }

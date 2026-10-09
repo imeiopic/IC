@@ -1,59 +1,109 @@
-<script setup lang="ts">
-import { defineAsyncComponent, onMounted, onUnmounted } from 'vue';
-import { storeToRefs } from 'pinia';
-
-// Stores
-import { useUserStore } from './stores/userStore';
-import { useErrorStore } from './stores/error';
-import { useLoadingStore } from './stores/loadingStore';
-
-// Components
-import AppNavbar from './components/layout/AppNavbar.vue';
-import ChunkLoadErrorFallback from './components/ChunkLoadErrorFallback.vue';
-import Spinner from './components/common/Spinner.vue';
-import ToastNotification from './components/common/ToastNotification.vue';
-
-const userStore = useUserStore();
-const errorStore = useErrorStore();
-const loadingStore = useLoadingStore();
-
-// Reactive State
-const { isChunkLoadError } = storeToRefs(errorStore);
-const { isLoading } = storeToRefs(loadingStore);
-
-// Dynamic View Loading: Only pulls the specific component needed
-const RoleView = defineAsyncComponent(() => 
-  import(`./components/RoleRouter.vue`) 
-);
-
-onMounted(() => {
-  userStore.initializeAuth();
-  // SPICE is your global infrastructure layer
-  import('./SPICE').then(({ SPICE }) => SPICE.activateGlobalShield());
-});
-
-onUnmounted(() => userStore.clearSubscriptions());
-</script>
-
 <template>
-  <div id="app" v-if="!isChunkLoadError">
-    <div v-if="isLoading" class="global-loading">
-      <Spinner />
-      <p class="tiny">INITIALIZING_MESH_SUBSTRATE...</p>
-    </div>
-    
-    <div v-else>
-      <AppNavbar v-if="userStore.isAuthenticated" />
-      <main class="main-content">
-        <RouterView v-slot="{ Component }">
-          <component :is="Component" />
-        </RouterView>
-      </main>
-      <ToastNotification />
-    </div>
-  </div>
-  
-  <div v-else>
-    <ChunkLoadErrorFallback />
+  <div id="substrate-root">
+    <header v-if="wasmEngineReady" class="app-header">
+      <div class="mesh-status" :class="{ 'is-stable': isMeshStable }">
+        {{ isMeshStable ? 'SUBSTRATE_STABLE' : 'TRANSMUTING...' }}
+      </div>
+    </header>
+
+    <main class="app-main">
+      <router-view v-if="wasmEngineReady" />
+      <div v-else class="loading-state">
+        <img src="/images/splash.jpg" alt="Loading splash" class="splash-image" />
+        <div class="loading-caption">INITIALIZING SOVEREIGN SPECTRAL ENGINE...</div>
+      </div>
+    </main>
   </div>
 </template>
+
+<script setup lang="ts">
+import { ref, onMounted, provide } from 'vue';
+import { resonanceManager } from '@/services/ResonanceManager';
+
+// 1. Provide the manager (Already handles worker lifecycle)
+provide('resonanceManager', resonanceManager);
+
+// 2. Reactive State
+const wasmEngineReady = ref(false);
+const isMeshStable = ref(true);
+
+onMounted(async () => {
+  try {
+    await new Promise((resolve) => window.setTimeout(resolve, 2000));
+
+    // Because the resonanceManager handles the worker in its constructor, 
+    // we don't need to manually create a Worker here. 
+    // We just ensure the engine is ready.
+    wasmEngineReady.value = true;
+
+    // Optional: Sync stability check with the manager's reactive state
+    // resonanceManager is already running the worker.onmessage internally.
+    console.log('[APP] Sovereign Substrate Mounted.');
+  } catch (err) {
+    console.error('[APP] Structural Failure:', err);
+  }
+});
+</script>
+
+<style scoped>
+#substrate-root {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: #0a0a0a;
+  color: #00ff9d;
+}
+
+.app-main {
+  flex: 1;
+  display: flex;
+}
+
+.app-header {
+  min-height: 3.5rem;
+}
+
+.mesh-status {
+  padding: 1rem;
+  font-family: monospace;
+  border-bottom: 1px solid #333;
+}
+
+.is-stable { border-color: #00ff9d; }
+
+.loading-state {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  padding: 2rem;
+  text-align: center;
+  background: radial-gradient(circle at top, #0d1f17 0%, #000 70%);
+  z-index: 9999;
+}
+
+.splash-image {
+  width: min(100vw, 100vh);
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: cover;
+  border-radius: 0;
+  border: none;
+  box-shadow: none;
+}
+
+.loading-caption {
+  font-family: monospace;
+  font-size: 0.95rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: #84f7c5;
+}
+</style>

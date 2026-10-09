@@ -109,15 +109,15 @@ import { computed, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { auth } from '../firebase';
 import { useAuth } from '../useAuth';
-import DicClient from './DicClient.vue'; // Import DicClient.vue
-import History from './History.vue'; // Import History.vue
-import ImeFooter from './ImeFooter.vue';
-import ImeBiometricGate from './ImeBiometricGate.vue';
-import ImeClusters from './ImeClusters.vue';
-import ImeDashboard from './ImeDashboard.vue';
-import ImeFixUSA from './ImeFixUSA.vue';
-import ImeMasterHeader from './ImeMasterHeader.vue';
-import ImeStripeManager from './ImeStripeManager.vue';
+import DicClient from './DicClient.vue';
+import History from './History.vue';
+import ImeFooter from './ime/Footer.vue';
+import ImeBiometricGate from './BiometricGate.vue';
+import ImeClusters from './ime/Clusters.vue';
+import ImeDashboard from './ime/Dashboard.vue';
+import ImeFixUSA from './ime/FixUSA.vue';
+import ImeMasterHeader from './ime/MasterHeader.vue';
+import ImeStripeManager from './ime/StripeManager.vue';
 import { useGlobalError } from './useGlobalError';
 
 const { user } = useAuth();

@@ -1,12 +1,13 @@
 <template>
   <button class="img-btn">
-    <img src="../assets/0000.png" alt="Order Taker" />
+    <img :src="orderTakerImage" alt="Order Taker" />
     <span>Order Taker</span>
   </button>
 </template>
 
 
 <script setup lang="ts">
+import orderTakerImage from '/0000.png';
 </script>
 
 

@@ -3,6 +3,8 @@ import { initializeApp } from 'firebase/app';
 import { getFirestore } from 'firebase/firestore';
 import { getAuth } from 'firebase/auth';
 import { getStorage } from 'firebase/storage';
+import { getFunctions, httpsCallable } from 'firebase/functions';
+
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
@@ -15,5 +17,11 @@ const firebaseConfig = {
 
 export const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app);
+export const functions = getFunctions(app);
 export const auth = getAuth(app);
 export const storage = getStorage(app);
+
+export const biometricEnrollCallable = httpsCallable(functions, 'biometricEnroll');
+export const biometricVerifyCallable = httpsCallable(functions, 'biometricVerify');
+export const send2faCallable = httpsCallable(functions, 'send2fa');
+export const verify2FaCallable = httpsCallable(functions, 'verify2fa');

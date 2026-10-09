@@ -3,11 +3,13 @@ import { auth, db } from '@/firebase';
 import { onIdTokenChanged, type User } from 'firebase/auth';
 import { doc, onSnapshot, setDoc, serverTimestamp, type Unsubscribe } from 'firebase/firestore';
 import type { AppUser } from '@/types/auth';
+import { useDeviceManagement } from './useDeviceManagement';
 
 // Singleton state to ensure consistency across components
 const currentUser = ref<AppUser | null>(null);
 const claims = ref<Record<string, any>>({});
 const isInitialized = ref(false);
+const currentDeviceAccess = ref<{ status?: string; message?: string; isNewDevice?: boolean } | null>(null);
 let unsubscribeProfile: Unsubscribe | null = null;
 
 // Listen for auth changes, including token refreshes
@@ -22,6 +24,24 @@ onIdTokenChanged(auth, async (user) => {
     // 2. Refresh Custom Claims (Admin, Editor, etc.)
     const tokenResult = await user.getIdTokenResult();
     claims.value = tokenResult.claims;
+    currentUser.value = user as AppUser;
+
+    try {
+      const { registerCurrentDevice } = useDeviceManagement();
+      const registration = await registerCurrentDevice();
+      currentDeviceAccess.value = {
+        status: registration.device?.status,
+        message: registration.message,
+        isNewDevice: registration.isNewDevice,
+      };
+    } catch (error) {
+      console.warn('[useAuth] Device registration failed:', error);
+      currentDeviceAccess.value = {
+        status: 'error',
+        message: 'Unable to synchronize device state.',
+      };
+    }
+    isInitialized.value = true;
 
     // 3. Setup real-time sync with the Firestore 'users' collection
     const userRef = doc(db, 'users', user.uid);
@@ -55,6 +75,7 @@ onIdTokenChanged(auth, async (user) => {
   } else {
     currentUser.value = null;
     claims.value = {};
+    currentDeviceAccess.value = null;
     isInitialized.value = true;
   }
 });
@@ -92,6 +113,7 @@ export function useAuth() {
     isAdmin,
     isEditor,
     isSystem,
+    currentDeviceAccess,
     refreshClaims,
     ensureAuthInitialized,
   };

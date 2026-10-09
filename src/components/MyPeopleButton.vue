@@ -7,7 +7,7 @@
 
 <script setup lang="ts">
 // @ts-ignore
-import imgSrc from '@assets/images/mypeople.png';
+import imgSrc from '@/assets/images/mypeople.png';
 </script>
 
 <style lang="scss" scoped>

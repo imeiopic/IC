@@ -51,7 +51,7 @@
 
 <script setup lang="ts">
 import { ref, onMounted } from 'vue';
-import { StripeCRUD, type StripeProduct } from '@services/StripeCRUD';
+import { StripeCRUD, type StripeProduct } from '@/services/StripeCRUD';
 import { CFormInput, CButton, CSpinner } from '@coreui/vue';
 import { useSuccessStore } from '@/stores/success';
 import { useGlobalError } from '../useGlobalError';

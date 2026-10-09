@@ -1,9 +1,9 @@
 import { defineStore } from 'pinia';
-import { db } from '@/firebase'; // Assuming your firebase config is here
-import { collection, query, where, onSnapshot } from 'firebase/firestore';
+import { auth, db } from '@/firebase';
+import { collection, doc, increment, onSnapshot, query, serverTimestamp, updateDoc, where } from 'firebase/firestore';
 
 export interface OrderItem { name: string; quantity: number; }
-export interface Order { id: string; total: number; items: OrderItem[]; }
+export interface Order { id: string; total: number; items: OrderItem[]; status?: string; }
 
 export const useOrderTakerStore = defineStore('orderTaker', {
   state: () => ({
@@ -18,11 +18,11 @@ export const useOrderTakerStore = defineStore('orderTaker', {
         collection(db, 'entities', entityId, 'orders'),
         where('status', '==', 'PENDING')
       );
-      
+
       return onSnapshot(q, (snapshot) => {
-        this.activeOrders = snapshot.docs.map(doc => ({ 
-          id: doc.id, 
-          ...doc.data() 
+        this.activeOrders = snapshot.docs.map((docSnapshot) => ({
+          id: docSnapshot.id,
+          ...docSnapshot.data()
         })) as Order[];
       });
     },
@@ -30,11 +30,24 @@ export const useOrderTakerStore = defineStore('orderTaker', {
     async groundOrder(orderId: string, amount: number, entityId: string) {
       this.isProcessing = true;
       try {
-        // Dispatch to root-level order processing logic
-        console.log(`[EQUITY_BUS] Grounding order ${orderId} into the IOWB Ledger.`);
-        // await this.processIowbTransaction({ orderId, amount, entityId });
+        const entityRef = doc(db, 'entities', entityId, 'orders', orderId);
+        const userRef = doc(db, 'users', entityId);
+
+        await updateDoc(entityRef, {
+          status: 'GROUNDED',
+          groundedAt: serverTimestamp(),
+        });
+
+        await updateDoc(userRef, {
+          'iowb.balance': increment(amount),
+          'iowb.lastGroundedOrder': orderId,
+        });
+
+        this.activeOrders = this.activeOrders.filter((order) => order.id !== orderId);
+
+        console.log(`[EQUITY_BUS] Grounded order ${orderId} into the IOWB Ledger.`);
       } catch (err) {
-        console.error("Ledger Grounding Error:", err);
+        console.error('Ledger Grounding Error:', err);
       } finally {
         this.isProcessing = false;
       }

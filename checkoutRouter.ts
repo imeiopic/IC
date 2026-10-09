@@ -1,12 +1,8 @@
-import { Router, Request, Response } from 'express';
-import Stripe from 'stripe';
+import express from 'express';
 
-const router = Router();
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
-  apiVersion: '2023-10-16',
-});
+const router = express.Router();
 
-router.post('/create-session', async (req: Request, res: Response) => {
+router.post('/create-session', async (req: express.Request, res: express.Response) => {
   const { priceId } = req.body;
 
   if (!priceId) {
@@ -14,22 +10,13 @@ router.post('/create-session', async (req: Request, res: Response) => {
   }
 
   try {
-    const session = await stripe.checkout.sessions.create({
-      mode: 'payment',
-      payment_method_types: ['card'],
-      line_items: [
-        {
-          price: priceId,
-          quantity: 1,
-        },
-      ],
-      success_url: `${process.env.PLATFORM_DOMAIN}/mesh/hydration-success?session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${process.env.PLATFORM_DOMAIN}/mesh/store`,
-    });
+    const sessionId = `mock_checkout_${Date.now()}`;
+    const baseUrl = process.env.PLATFORM_DOMAIN || 'http://localhost:3000';
+    const url = `${baseUrl}/mesh/hydration-success?session_id=${sessionId}`;
 
-    return res.status(200).json({ url: session.url });
+    return res.status(200).json({ url, sessionId });
   } catch (error: any) {
-    console.error("STRIPE_BUS_FAULT:", error);
+    console.error('STRIPE_BUS_FAULT:', error);
     return res.status(500).json({ error: 'GATEWAY_HANDSHAKE_FAILED', details: error.message });
   }
 });

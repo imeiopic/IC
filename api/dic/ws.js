@@ -1,9 +1,9 @@
 // Simple WebSocket server for DIC real-time chat (Node.js, ws)
-const WebSocket = require('ws');
-const http = require('http');
+import { WebSocketServer } from 'ws';
+import http from 'http';
 
 const server = http.createServer();
-const wss = new WebSocket.Server({ server });
+const wss = new WebSocketServer({ server });
 
 // Map nodeName => ws
 const clientsByName = new Map();
@@ -29,7 +29,7 @@ wss.on('connection', function connection(ws) {
     // Direct message: {type: 'direct-message', to: 'NodeName', from: 'NodeName', text: '...'}
     if (msg.type === 'direct-message' && msg.to && msg.text) {
       const recipient = clientsByName.get(msg.to);
-      if (recipient && recipient.readyState === WebSocket.OPEN) {
+      if (recipient && recipient.readyState === 1) {
         recipient.send(
           JSON.stringify({
             type: 'direct-message',
@@ -43,7 +43,7 @@ wss.on('connection', function connection(ws) {
 
     // Broadcast to all clients except sender (for other events)
     wss.clients.forEach(function each(client) {
-      if (client !== ws && client.readyState === WebSocket.OPEN) {
+      if (client !== ws && client.readyState === 1) {
         client.send(message);
       }
     });

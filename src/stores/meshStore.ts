@@ -1,4 +1,13 @@
 import { defineStore } from 'pinia';
+import {
+  doc,
+  getDoc,
+  onSnapshot,
+  serverTimestamp,
+  setDoc,
+  type Unsubscribe
+} from 'firebase/firestore';
+import { auth, db } from '@/firebase';
 import { type LedgerMutation } from '@/services/LedgerStreamService';
 
 export type ConnectionState = 'DISCONNECTED' | 'AUTHENTICATING' | 'SYNCING' | 'ACTIVE' | 'ERROR';
@@ -16,6 +25,12 @@ export const useMeshStore = defineStore('mesh', {
     nodeId: null as string | null,
     meshLatency: 0,
     activeThreads: 0,
+    velocity: 1.1,
+    fabric: new Array(16).fill(true) as boolean[],
+    entitySUID: null as string | null,
+    lastSyncedAt: null as string | null,
+    isSyncing: false,
+    telemetryListener: null as Unsubscribe | null,
     // Buffer for cross-thread observability
     externalThreadBuffer: [] as LedgerMutation[],
     // Listener registry for MeshLogViewer
@@ -59,6 +74,98 @@ export const useMeshStore = defineStore('mesh', {
     bufferExternalThread(threadId: number, mutation: LedgerMutation) {
       this.externalThreadBuffer.unshift({ ...mutation, targetThread: threadId });
       if (this.externalThreadBuffer.length > 50) this.externalThreadBuffer.pop();
+    },
+
+    syncMesh(data: boolean[]) {
+      this.fabric = Array.from({ length: 16 }, (_, index) => Boolean(data[index]));
+      void this.persistTelemetry();
+    },
+
+    assertVelocity() {
+      this.velocity += 0.05;
+      void this.persistTelemetry();
+    },
+
+    resetFabric() {
+      this.fabric = new Array(16).fill(true);
+      void this.persistTelemetry();
+    },
+
+    setEntity(entitySUID: string | null) {
+      this.disposeTelemetryListener();
+      this.entitySUID = entitySUID ?? auth.currentUser?.uid ?? null;
+      if (!this.entitySUID) {
+        this.lastSyncedAt = null;
+        return;
+      }
+      void this.hydrateFromFirestore(this.entitySUID);
+    },
+
+    async hydrateFromFirestore(entitySUID?: string | null) {
+      const targetEntity = entitySUID ?? this.entitySUID;
+      if (!targetEntity) return;
+
+      this.entitySUID = targetEntity;
+      this.disposeTelemetryListener();
+      this.isSyncing = true;
+
+      const telemetryRef = doc(db, 'entities', targetEntity, 'telemetry', 'mesh');
+
+      try {
+        const snapshot = await getDoc(telemetryRef);
+        if (snapshot.exists()) {
+          const data = snapshot.data();
+          if (typeof data?.velocity === 'number') this.velocity = data.velocity;
+          if (Array.isArray(data?.fabric)) {
+            this.fabric = Array.from({ length: 16 }, (_, index) => Boolean(data.fabric[index]));
+          }
+          this.lastSyncedAt = data?.updatedAt?.toDate?.().toISOString() ?? null;
+        }
+
+        this.telemetryListener = onSnapshot(telemetryRef, (snapshot) => {
+          if (!snapshot.exists()) return;
+
+          const data = snapshot.data();
+          if (typeof data?.velocity === 'number') this.velocity = data.velocity;
+          if (Array.isArray(data?.fabric)) {
+            this.fabric = Array.from({ length: 16 }, (_, index) => Boolean(data.fabric[index]));
+          }
+          this.lastSyncedAt = data?.updatedAt?.toDate?.().toISOString() ?? null;
+        }, (error) => {
+          console.error('[MESH_FIRESTORE_SYNC_ERROR]', error);
+        });
+      } catch (error) {
+        console.error('[MESH_FIRESTORE_SYNC_ERROR]', error);
+      } finally {
+        this.isSyncing = false;
+      }
+    },
+
+    async persistTelemetry(entitySUID?: string | null) {
+      const targetEntity = entitySUID ?? this.entitySUID ?? auth.currentUser?.uid ?? null;
+      if (!targetEntity) return;
+
+      this.entitySUID = targetEntity;
+
+      try {
+        const telemetryRef = doc(db, 'entities', targetEntity, 'telemetry', 'mesh');
+        await setDoc(telemetryRef, {
+          velocity: this.velocity,
+          fabric: this.fabric,
+          updatedAt: serverTimestamp()
+        }, { merge: true });
+
+        this.lastSyncedAt = new Date().toISOString();
+      } catch (error) {
+        console.error('[MESH_FIRESTORE_PERSIST_ERROR]', error);
+      }
+    },
+
+    disposeTelemetryListener() {
+      if (this.telemetryListener) {
+        this.telemetryListener();
+        this.telemetryListener = null;
+      }
     },
 
     subscribeToLedger(callback: (m: LedgerMutation) => void) {

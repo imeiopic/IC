@@ -24,4 +24,8 @@ declare global {
     timestamp: number;
     active: boolean;
   }
+  interface Window {
+    initStreetView: () => void;
+    google: any;
+  }
 }

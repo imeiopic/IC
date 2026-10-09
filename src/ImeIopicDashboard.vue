@@ -1,6 +1,54 @@
 <template>
   <div class="admin-dashboard container py-5">
     <h2 class="mb-4">Global Pulse Admin Tool</h2>
+
+    <section class="card p-4 shadow-sm mb-4">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+          <h5 class="mb-1">Mesh Telemetry</h5>
+          <p class="text-muted mb-0">Live state from the shared Pinia mesh store.</p>
+        </div>
+        <span class="badge text-bg-info">{{ meshStatus }}</span>
+      </div>
+
+      <div class="row g-3">
+        <div class="col-md-4">
+          <div class="border rounded p-3 h-100">
+            <div class="text-muted small">Entity</div>
+            <div class="fw-bold text-truncate">{{ meshStore.entitySUID || 'unbound' }}</div>
+          </div>
+        </div>
+        <div class="col-md-4">
+          <div class="border rounded p-3 h-100">
+            <div class="text-muted small">Velocity</div>
+            <div class="fw-bold">{{ meshStore.velocity.toFixed(2) }} IO/s</div>
+          </div>
+        </div>
+        <div class="col-md-4">
+          <div class="border rounded p-3 h-100">
+            <div class="text-muted small">Fabric Health</div>
+            <div class="fw-bold">{{ activeThreads }}/16 threads active</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="mt-3 d-flex flex-wrap gap-2">
+        <button class="btn btn-outline-primary btn-sm" @click="meshStore.assertVelocity()">
+          Assert Velocity
+        </button>
+        <button class="btn btn-outline-warning btn-sm" @click="meshStore.resetFabric()">
+          Reset Fabric
+        </button>
+        <button class="btn btn-outline-secondary btn-sm" @click="meshStore.setEntity(author || null)">
+          Sync Entity
+        </button>
+      </div>
+
+      <div class="mt-3 small text-muted">
+        Last sync: {{ meshStore.lastSyncedAt || 'pending' }}
+      </div>
+    </section>
+
     <form @submit.prevent="sendPulse" class="card p-4 shadow-sm mb-4">
       <div class="mb-3">
         <label class="form-label">Title</label>
@@ -99,8 +147,9 @@
 </template>
 
 <script setup>
-import { ref } from "vue";
+import { computed, ref } from "vue";
 import { broadcastGlobalPulse } from "./broadcastGlobalPulse";
+import { useMeshStore } from "./stores/meshStore";
 import {
   runAmnestyPulse,
   runSilenceTest,
@@ -116,6 +165,14 @@ const author = ref("");
 const loading = ref(false);
 const success = ref(false);
 const error = ref("");
+const meshStore = useMeshStore();
+
+const activeThreads = computed(() => meshStore.fabric.filter(Boolean).length);
+const meshStatus = computed(() => {
+  if (meshStore.isSyncing) return "SYNCING";
+  if (meshStore.entitySUID) return "LIVE";
+  return "IDLE";
+});
 
 // Protocol action loading and feedback states
 const protocolLoading = ref(""); // action name or ""
@@ -142,6 +199,7 @@ async function sendPulse() {
   success.value = false;
   error.value = "";
   try {
+    meshStore.assertVelocity();
     await broadcastGlobalPulse({
       title: title.value,
       body: body.value,

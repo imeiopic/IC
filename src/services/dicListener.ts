@@ -1,6 +1,6 @@
 // src/services/dicListener.ts
 import { useMeshStore } from '@/stores/meshStore';
-import { useGlobalMandates } from '@/utils/mandates';
+import { useGlobalMandates } from '@/utils/mandate';
 import { db } from '@/firebase';
 import { collection, query, where, onSnapshot, doc, updateDoc } from 'firebase/firestore';
 

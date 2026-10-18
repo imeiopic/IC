@@ -2,61 +2,69 @@
   <div class="onboarding-view-container min-vh-100 d-flex align-items-center justify-content-center py-4">
     <div class="modal-dialog modal-dialog-centered w-100" style="max-width: 460px; margin: 0 auto;">
       <div class="modal-content bg-black border border-info text-white p-4 shadow-info">
+        <header class="onboarding-header text-center mb-3">
+          <p class="onboarding-kicker font-mono extra-tiny text-info uppercase mb-2">NODE_GROUNDING</p>
+          <h2 class="onboarding-title italic font-black uppercase mb-0">Sovereign_Onboarding</h2>
+        </header>
         
-        <div v-if="onboardingStep === 2" class="text-center">
+        <div v-if="onboardingStep === 2" class="onboarding-step text-center">
           <template v-if="!authStateReady">
             <div class="spinner-border text-info mb-3"></div>
             <p class="font-mono italic">CHECKING_AUTHENTICATION...</p>
           </template>
           <template v-else-if="!authUserId">
-            <h4 class="italic font-black">SIGN_IN_REQUIRED</h4>
+            <h4 class="step-title italic font-black">SIGN_IN_REQUIRED</h4>
             <p class="font-mono small text-zinc-400 mb-3">
               Sign in or create an account before capturing a face biometric.
             </p>
-            <router-link
-              :to="{ name: 'Login', query: { redirect: '/onboarding' } }"
-              class="btn btn-info w-100 py-2 font-black mb-2"
-            >
-              SIGN_IN
-            </router-link>
-            <router-link
-              :to="{ name: 'Signup', query: { redirect: '/onboarding' } }"
-              class="btn btn-outline-info w-100 py-2 font-black"
-            >
-              CREATE_ACCOUNT
-            </router-link>
+            <div class="action-stack">
+              <router-link
+                :to="{ name: 'Login', query: { redirect: '/onboarding' } }"
+                class="btn btn-info w-100 py-2 font-black mb-2"
+              >
+                SIGN_IN
+              </router-link>
+              <router-link
+                :to="{ name: 'Signup', query: { redirect: '/onboarding' } }"
+                class="btn btn-outline-info w-100 py-2 font-black"
+              >
+                CREATE_ACCOUNT
+              </router-link>
+            </div>
           </template>
           <template v-else-if="loading">
             <div class="spinner-border text-info mb-3"></div>
             <p class="font-mono italic">PREPARING_FACE_ENROLLMENT...</p>
           </template>
           <template v-else>
-            <h4 class="italic font-black">FACE_BIOMETRIC_SIGHTING</h4>
+            <h4 class="step-title italic font-black">FACE_BIOMETRIC_SIGHTING</h4>
             <p class="font-mono small text-zinc-400 mb-3">Center your face and capture it to continue.</p>
-            <CamFaceCapture
-              :user-name="user?.displayName || user?.email || 'User'"
-              :is-uploading="loading"
-              :upload-message="uploadFallbackMessage"
-              @image-captured="handleFaceCaptured"
-              @upload-request="handleFaceUpload"
-              @error="handleFaceCaptureError"
-            />
+            <div class="step-frame">
+              <CamFaceCapture
+                :user-name="user?.displayName || user?.email || 'User'"
+                :is-uploading="loading"
+                :upload-message="uploadFallbackMessage"
+                @image-captured="handleFaceCaptured"
+                @upload-request="handleFaceUpload"
+                @error="handleFaceCaptureError"
+              />
+            </div>
             <p v-if="encodeError" class="font-mono tiny text-warning mt-2 mb-0">{{ encodeError }}</p>
             <p v-if="uploadFallbackMessage" class="font-mono tiny text-info border border-info rounded-pill px-3 py-1 mt-2 mb-0 d-inline-block">{{ uploadFallbackMessage }}</p>
           </template>
         </div>
 
-        <div v-if="onboardingStep === 3" class="py-5 text-center">
+        <div v-if="onboardingStep === 3" class="onboarding-step py-5 text-center">
           <div class="spinner-border text-info mb-3"></div>
           <p class="font-mono italic">SYNCING_WITH_CLUSTER_BUS...</p>
         </div>
 
-        <div v-if="onboardingStep === 4" class="py-4">
-          <h4 class="text-center italic font-black uppercase">DEVICE_SENSOR_CHECK</h4>
-          <p class="font-mono small text-zinc-400 text-center mt-2">
+        <div v-if="onboardingStep === 4" class="onboarding-step py-4">
+          <h4 class="step-title text-center italic font-black uppercase">DEVICE_SENSOR_CHECK</h4>
+          <p class="font-mono small text-zinc-400 text-center mt-2 mb-3">
             Face verified. Location access is required; Bluetooth and network checks are optional.
           </p>
-          <div class="border border-info rounded p-3 mb-3 text-start">
+          <div class="step-panel border border-info rounded p-3 mb-3 text-start">
             <div class="font-mono tiny text-zinc-300">
               GEOLOCATION: {{ groundingPulse.location?.status || 'CHECK_PENDING' }}
             </div>
@@ -73,30 +81,32 @@
           <p v-if="!groundingLocation && groundingPulse.location?.status !== 'CHECKING'" class="font-mono tiny text-warning">
             Allow location access in your browser, then retry. Bluetooth and network availability do not block continuing.
           </p>
-          <button
-            class="btn btn-outline-info w-100 py-2 font-black mb-2"
-            :disabled="sensorCheckRunning || loading"
-            @click="retryDeviceSensorCheck"
-          >
-            {{ sensorCheckRunning ? 'CHECKING_SENSORS...' : 'RETRY_SENSOR_CHECK' }}
-          </button>
-          <button
-            class="btn btn-info w-100 py-3 font-black"
-            :disabled="!groundingLocation || sensorCheckRunning || loading"
-            @click="continueAfterSensorCheck"
-          >
-            CONTINUE
-          </button>
+          <div class="action-stack mt-3">
+            <button
+              class="btn btn-outline-info w-100 py-2 font-black mb-2"
+              :disabled="sensorCheckRunning || loading"
+              @click="retryDeviceSensorCheck"
+            >
+              {{ sensorCheckRunning ? 'CHECKING_SENSORS...' : 'RETRY_SENSOR_CHECK' }}
+            </button>
+            <button
+              class="btn btn-info w-100 py-3 font-black"
+              :disabled="!groundingLocation || sensorCheckRunning || loading"
+              @click="continueAfterSensorCheck"
+            >
+              CONTINUE
+            </button>
+          </div>
         </div>
 
-        <div v-if="onboardingStep === 6" class="py-4">
-          <h4 class="text-center italic font-black uppercase">IDENTITY_GROUNDING</h4>
+        <div v-if="onboardingStep === 6" class="onboarding-step py-4">
+          <h4 class="step-title text-center italic font-black uppercase">IDENTITY_GROUNDING</h4>
           <p v-if="uploadFallbackMessage" class="font-mono tiny text-info border border-info rounded-pill px-3 py-1 mt-3 mb-0 text-center d-inline-block mx-auto">{{ uploadFallbackMessage }}</p>
-          <div class="mb-3 mt-4">
+          <div class="field-group mt-4 mb-3">
             <label class="font-mono extra-tiny text-zinc-500">INPUT FULL LEGAL NAME</label>
             <input v-model="fullName" type="text" class="form-control bg-transparent border-info text-white font-mono" placeholder="Real-World Identity" />
           </div>
-          <div class="border border-info rounded p-3 mb-3 text-start">
+          <div class="step-panel border border-info rounded p-3 mb-3 text-start">
             <div class="font-mono extra-tiny text-zinc-500 uppercase">GROUNDING_CONTEXT</div>
             <div class="font-mono tiny text-zinc-300 mt-2">LOCATION: {{ groundingLocationLabel }}</div>
             <div class="font-mono tiny text-zinc-300">CONNECTION_PULSE: {{ groundingPulseStatus }}</div>
@@ -104,18 +114,18 @@
             <div class="font-mono tiny text-zinc-300">BUSINESS_AUTHORITY: {{ groundingAuthorityLabel }}</div>
             <div class="font-mono tiny text-zinc-300">SELF_GROUNDING: {{ groundingPulse.selfGroundingPurchased ? 'SELF_GROUNDING_PURCHASED' : 'SELF_GROUNDING_PENDING' }}</div>
           </div>
-          <div class="mb-3">
+          <div class="field-group mb-3">
             <label class="font-mono extra-tiny text-zinc-500">IDENTITY_ROLE</label>
             <select v-model="groundingRole" class="form-select bg-transparent border-info text-white font-mono">
               <option value="PERSONAL_IDENTITY">PERSONAL_IDENTITY</option>
               <option value="BUSINESS_REPRESENTATIVE">BUSINESS_REPRESENTATIVE</option>
             </select>
           </div>
-          <div v-if="groundingRole === 'BUSINESS_REPRESENTATIVE'" class="mb-3">
+          <div v-if="groundingRole === 'BUSINESS_REPRESENTATIVE'" class="field-group mb-3">
             <label class="font-mono extra-tiny text-zinc-500">BUSINESS_ENTITY_NAME</label>
             <input v-model="businessEntityName" type="text" class="form-control bg-transparent border-info text-white font-mono" placeholder="Northwind Labs" />
           </div>
-          <div class="mb-3">
+          <div class="field-group mb-3">
             <label class="font-mono extra-tiny text-zinc-500">AUTHORITY_LEVEL</label>
             <select v-model="groundingAuthority" class="form-select bg-transparent border-info text-white font-mono">
               <option value="SELF_GROUNDED">SELF_GROUNDED</option>
@@ -124,12 +134,14 @@
               <option value="PENDING_AUTHORIZATION">PENDING_AUTHORIZATION</option>
             </select>
           </div>
-          <button class="btn btn-outline-info w-100 py-2 font-black mb-2" :disabled="loading" @click.stop.prevent="purchaseSelfGrounding">
-            {{ groundingPulse.selfGroundingPurchased ? 'SELF_GROUNDING_PURCHASED' : 'PURCHASE_SELF_GROUNDING' }}
-          </button>
-          <button class="btn btn-info w-100 py-3 font-black" :disabled="loading" @click.stop.prevent="groundIdentity">
-            {{ loading ? 'GROUNDING...' : 'GROUND_IDENTITY' }}
-          </button>
+          <div class="action-stack">
+            <button class="btn btn-outline-info w-100 py-2 font-black mb-2" :disabled="loading" @click.stop.prevent="purchaseSelfGrounding">
+              {{ groundingPulse.selfGroundingPurchased ? 'SELF_GROUNDING_PURCHASED' : 'PURCHASE_SELF_GROUNDING' }}
+            </button>
+            <button class="btn btn-info w-100 py-3 font-black" :disabled="loading" @click.stop.prevent="groundIdentity">
+              {{ loading ? 'GROUNDING...' : 'GROUND_IDENTITY' }}
+            </button>
+          </div>
         </div>
 
         <div v-if="onboardingStep === 5" class="py-4 text-center">
@@ -594,22 +606,48 @@ onUnmounted(() => {
 .onboarding-view-container {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.98);
-  z-index: 1000; /* Ensure it's above other content */
+  background:
+    radial-gradient(circle at top, rgba(34, 211, 238, 0.08), transparent 30%),
+    linear-gradient(180deg, rgba(2, 6, 23, 0.96), rgba(0, 0, 0, 0.98));
+  z-index: 1000;
   overflow-y: auto;
   padding: 1rem;
   -webkit-overflow-scrolling: touch;
 }
 
+.onboarding-view-container::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to bottom,
+    rgba(255, 255, 255, 0.03),
+    rgba(255, 255, 255, 0) 22%,
+    rgba(34, 211, 238, 0.04) 100%
+  );
+  pointer-events: none;
+}
+
 .modal-content {
+  position: relative;
   max-height: calc(100vh - 2rem);
   overflow-y: auto;
   scrollbar-width: thin;
+  border-radius: 1.4rem;
+  background:
+    radial-gradient(circle at top, rgba(34, 211, 238, 0.13), transparent 35%),
+    linear-gradient(180deg, rgba(14, 16, 24, 0.98), rgba(3, 7, 18, 0.98));
+  border-color: rgba(34, 211, 238, 0.42) !important;
+  box-shadow:
+    0 0 0 1px rgba(34, 211, 238, 0.22),
+    0 26px 90px rgba(8, 12, 22, 0.88),
+    0 0 32px rgba(34, 211, 238, 0.16);
 }
-/* Re-add any specific styles that were removed from App.vue if they are only for this modal */
+
 .shadow-info {
   box-shadow: 0 0 30px rgba(0, 229, 255, 0.15);
 }
+
 .scan-line {
   position: absolute;
   width: 100%;
@@ -619,6 +657,7 @@ onUnmounted(() => {
   animation: scan 3s linear infinite;
   box-shadow: 0 0 15px #00e5ff;
 }
+
 @keyframes scan {
   from {
     top: 0;
@@ -627,28 +666,139 @@ onUnmounted(() => {
     top: 100%;
   }
 }
+
 .grayscale {
   filter: grayscale(100%) contrast(120%);
 }
+
 .font-mono {
   font-family: 'Space Mono', monospace;
 }
+
 .font-black {
   font-weight: 900;
 }
+
 .italic {
   font-style: italic;
 }
+
 .tiny {
   font-size: 0.65rem;
 }
+
 .extra-tiny {
   font-size: 0.5rem;
 }
+
 .bg-zinc-950 {
   background-color: #050505;
 }
+
 .bg-zinc-900 {
   background-color: #18181b;
-} /* Assuming this was the intent for bg-zinc-900 */
+}
+
+.onboarding-header {
+  position: relative;
+  padding: 0.65rem 0.85rem 1rem;
+  border-bottom: 1px solid rgba(34, 211, 238, 0.28);
+  margin-bottom: 1.25rem;
+  background: linear-gradient(180deg, rgba(15, 23, 42, 0.35), rgba(15, 23, 42, 0));
+}
+
+.onboarding-kicker {
+  margin-bottom: 0.5rem;
+  letter-spacing: 0.3em;
+  color: #67e8f9;
+  text-transform: uppercase;
+  opacity: 0.9;
+}
+
+.onboarding-title {
+  font-size: clamp(1.6rem, 3vw, 2.25rem);
+  line-height: 1.08;
+  letter-spacing: 0.1em;
+  color: #f8fafc;
+  text-shadow: 0 0 22px rgba(34, 211, 238, 0.28);
+}
+
+.modal-content h4,
+.modal-content label,
+.modal-content .font-mono,
+.modal-content .btn,
+.modal-content .form-control,
+.modal-content .form-select {
+  letter-spacing: 0.04em;
+}
+
+.onboarding-step {
+  position: relative;
+}
+
+.step-title {
+  margin-bottom: 0.8rem;
+  font-size: clamp(1.1rem, 2.2vw, 1.5rem);
+  letter-spacing: 0.12em;
+  color: #f8fafc;
+  text-shadow: 0 0 16px rgba(34, 211, 238, 0.25);
+}
+
+.step-panel,
+.field-group,
+.step-frame {
+  background: rgba(15, 23, 42, 0.4);
+  border: 1px solid rgba(34, 211, 238, 0.22);
+  border-radius: 1rem;
+}
+
+.step-panel {
+  padding: 1rem;
+  box-shadow: inset 0 0 25px rgba(34, 211, 238, 0.04);
+}
+
+.field-group {
+  padding: 0.7rem 0.8rem 0.85rem;
+}
+
+.field-group label {
+  display: block;
+  margin-bottom: 0.5rem;
+  color: rgba(148, 163, 184, 0.95);
+}
+
+.step-frame {
+  padding: 0.65rem;
+  overflow: hidden;
+}
+
+.action-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.modal-content .btn,
+.modal-content .form-control,
+.modal-content .form-select,
+.modal-content .rounded,
+.modal-content .border {
+  transition: box-shadow 180ms ease, border-color 180ms ease, transform 180ms ease;
+}
+
+.modal-content .btn:hover,
+.modal-content .form-control:focus,
+.modal-content .form-select:focus {
+  box-shadow: 0 0 0 1px rgba(34, 211, 238, 0.55), 0 0 22px rgba(34, 211, 238, 0.12);
+}
+
+.modal-content .form-control,
+.modal-content .form-select {
+  background: rgba(8, 12, 24, 0.72);
+  border-radius: 0.85rem;
+  border-width: 1px;
+  min-height: 3rem;
+  padding-left: 0.9rem;
+  padding-right: 0.9rem;
+}
 </style>

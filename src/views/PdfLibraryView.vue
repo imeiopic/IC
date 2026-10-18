@@ -20,8 +20,9 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue';
 import PdfDocumentViewer from '@/components/PdfDocumentViewer.vue';
+import { getFirebaseStorageUrl } from '@/lib/storageMedia';
 
-const basePath = '/sysdocs';
+const basePath = 'sysdocs';
 const documents = ref<Array<string | { name: string; label?: string; path?: string }>>([]);
 const isLoading = ref(true);
 
@@ -31,33 +32,20 @@ function normalizeDocumentPath(path: string) {
     return '';
   }
 
-  try {
-    const decoded = decodeURI(candidate);
-    return `/${decoded
-      .replace(/^\/+/, '')
-      .split('/')
-      .map((segment) => encodeURIComponent(segment))
-      .join('/')}`;
-  } catch {
-    return `/${candidate
-      .replace(/^\/+/, '')
-      .split('/')
-      .map((segment) => encodeURIComponent(segment))
-      .join('/')}`;
-  }
+  return getFirebaseStorageUrl(candidate);
 }
 
 async function loadManifest() {
   try {
-    const response = await fetch(`${basePath}/index.json`, { cache: 'no-store' });
+    const response = await fetch(getFirebaseStorageUrl(`${basePath}/index.json`), { cache: 'no-store' });
     if (!response.ok) {
       throw new Error(`Manifest request failed with status ${response.status}`);
     }
 
     const data = await response.json();
     const fallbackDocuments = [
-      { name: 'iopic.pdf', label: 'IOPIC.pdf', path: '/sysdocs/iopic.pdf' },
-      { name: 'logicoflife .pdf', label: 'Logic of Life', path: '/sysdocs/logicoflife%20.pdf' },
+      { name: 'iopic.pdf', label: 'IOPIC.pdf', path: getFirebaseStorageUrl(`${basePath}/iopic.pdf`) },
+      { name: 'logicoflife .pdf', label: 'Logic of Life', path: getFirebaseStorageUrl(`${basePath}/logicoflife%20.pdf`) },
     ];
 
     const normalizedDocuments = (Array.isArray(data) && data.length > 0 ? data : fallbackDocuments)
@@ -89,8 +77,8 @@ async function loadManifest() {
   } catch (error) {
     console.warn('[PdfLibraryView] No manifest found; using bundled fallback documents.', error);
     documents.value = [
-      { name: 'iopic.pdf', label: 'IOPIC.pdf', path: '/sysdocs/iopic.pdf' },
-      { name: 'logicoflife .pdf', label: 'Logic of Life', path: '/sysdocs/logicoflife%20.pdf' },
+      { name: 'iopic.pdf', label: 'IOPIC.pdf', path: getFirebaseStorageUrl(`${basePath}/iopic.pdf`) },
+      { name: 'logicoflife .pdf', label: 'Logic of Life', path: getFirebaseStorageUrl(`${basePath}/logicoflife%20.pdf`) },
     ];
   } finally {
     isLoading.value = false;

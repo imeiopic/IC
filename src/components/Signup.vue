@@ -28,8 +28,8 @@
 import enter from '../assets/images/entertheworld.png'
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { getAuth, createUserWithEmailAndPassword, GoogleAuthProvider, signInWithPopup } from 'firebase/auth'
-import { biometricEnrollCallable } from '../firebase'
+import { createUserWithEmailAndPassword, GoogleAuthProvider, signInWithPopup } from 'firebase/auth'
+import { auth, biometricEnrollCallable } from '../firebase'
 
 type PendingBiometric = {
   imageData: string
@@ -49,7 +49,6 @@ const returnToOnboarding = () => {
 const googleSignup = async () => {
   error.value = ''
   try {
-    const auth = getAuth(app)
     const provider = new GoogleAuthProvider()
     await signInWithPopup(auth, provider)
     const biometricEnrollmentMessage = await enrollPendingBiometric()
@@ -61,7 +60,6 @@ const googleSignup = async () => {
 }
 import { createInstance } from '../createInstance'
 import { toMember } from '../memberModel';
-import { app } from '../firebase-config';
 
 const email = ref('')
 const password = ref('')
@@ -128,7 +126,6 @@ const enrollPendingBiometric = async () => {
 
 // Helper: Register member via Firebase
 async function registerViaFirebase(email: string, password: string) {
-  const auth = getAuth(app)
   return await createUserWithEmailAndPassword(auth, email, password)
 }
 

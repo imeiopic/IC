@@ -113,7 +113,7 @@
               muted
               playsinline
               controls
-              src="/videos/iopicworld.mp4"
+              :src="introVideoSrc"
             ></video>
           </div>
         </div>
@@ -178,11 +178,12 @@
 
 <script setup lang="ts">
 import { ref, onMounted, computed, onUnmounted } from 'vue';
-import { db } from './firebase';
+import { db, storage as firebaseStorage } from './firebase';
 import { doc, onSnapshot } from 'firebase/firestore';
-import { getStorage, ref as storageRef, uploadString } from 'firebase/storage';
+import { getDownloadURL, getStorage, ref as storageRef, uploadString } from 'firebase/storage';
 import { useAuth } from './useAuth';
 import { useRouter, useRoute } from 'vue-router';
+import { getFirebaseStorageUrl } from '@/lib/storageMedia';
 // @ts-ignore
 import ioLogo from './assets/images/icon.png';
 import { CDropdown, CDropdownToggle, CDropdownMenu, CDropdownItem, CTooltip } from '@coreui/vue';
@@ -195,6 +196,16 @@ const isSynced = ref(false);
 const show16ThreadStory = ref(false);
 const onboardingStep = ref(0);
 const nodeCount = ref(849202);
+const introVideoSrc = ref(getFirebaseStorageUrl('videos/iopicworld.mp4'));
+
+const resolveIntroVideoSrc = async () => {
+  try {
+    introVideoSrc.value = await getDownloadURL(storageRef(firebaseStorage, 'videos/iopicworld.mp4'));
+  } catch (error) {
+    console.warn('[Home] Falling back to the direct Firebase Storage URL.', error);
+    introVideoSrc.value = getFirebaseStorageUrl('videos/iopicworld.mp4');
+  }
+};
 
 // Hardware Refs
 const videoFeed = ref<HTMLVideoElement | null>(null);
@@ -233,8 +244,8 @@ const performSighting = async (imageData: string) => {
   }
 
   onboardingStep.value = 3;
-  const storage = getStorage();
-  const fileRef = storageRef(storage, `users/${user.value.uid}/01.img`);
+  const userStorage = getStorage();
+  const fileRef = storageRef(userStorage, `users/${user.value.uid}/01.img`);
 
   try {
     try {
@@ -270,6 +281,7 @@ const logout = async () => {
 };
 
 onMounted(() => {
+  resolveIntroVideoSrc();
   const statsRef = doc(db, 'system', 'global_stats');
   onSnapshot(statsRef, (doc) => {
     if (doc.exists()) nodeCount.value = doc.data().totalNodes;
@@ -286,7 +298,7 @@ onUnmounted(() => stopCamera());
 /* All your styles from before go here... */
 .home-page {
   min-height: 100vh;
-  background: url('/images/homebackground.jpg') center center/cover no-repeat fixed;
+  background: url('/images/entermesh.jpg') center center/cover no-repeat fixed;
   position: relative;
   overflow-x: hidden;
 }

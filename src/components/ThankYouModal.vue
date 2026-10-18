@@ -8,7 +8,7 @@
           <p>Your contribution has been grounded in the TPE Mass.</p>
         </header>
         <video ref="videoRef" width="480" autoplay playsinline @ended="close">
-          <source src="/videos/thankyou.mp4" type="video/mp4" />
+          <source :src="thankYouVideoUrl" type="video/mp4" />
           Your browser does not support the video tag.
         </video>
         <button class="close-btn" @click="close">RETURN_TO_MESH</button>
@@ -19,9 +19,12 @@
 
 <script setup lang="ts">
 import { ref, watch, nextTick } from 'vue';
+import { getFirebaseStorageUrl } from '@/lib/storageMedia';
+
 const props = defineProps<{ show: boolean }>();
 const emit = defineEmits(['close']);
 const videoRef = ref<HTMLVideoElement | null>(null);
+const thankYouVideoUrl = getFirebaseStorageUrl('videos/thankyou.mp4');
 
 function close() {
   emit('close');

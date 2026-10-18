@@ -1,9 +1,9 @@
 // src/composables/FaceAuth.ts
 import * as faceapi from 'face-api.js';
+import { getFirebaseStorageBaseUrl } from '@/lib/storageMedia';
 
 export const loadFaceModels = async () => {
-  // Your model loading logic (ssdMobilenetv1, faceLandmark68Net, faceRecognitionNet)
-  const MODEL_URL = '/models';
+  const MODEL_URL = getFirebaseStorageBaseUrl('models') || '/models';
   await faceapi.nets.ssdMobilenetv1.loadFromUri(MODEL_URL);
   await faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL);
   await faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL);

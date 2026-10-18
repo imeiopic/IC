@@ -21,23 +21,23 @@
 import { onMounted, onUnmounted, ref } from 'vue';
 
 const slides = [
-  'https://iopic.world/images/iopicworld.jpg',
-  'https://iopic.world/images/together.jpg',
-  'https://iopic.world/images/constructing.jpg',
-  'https://iopic.world/images/inislogical.jpg',
-  'https://iopic.world/images/itfly.jpg',
-  'https://iopic.world/images/relogistic.jpg',
-  'https://iopic.world/images/tockenomics.jpg',
-  'https://iopic.world/images/image1.png',
-  'https://iopic.world/images/image2.png',
-  'https://iopic.world/images/image3.png',
-  'https://iopic.world/images/noisestop.png',
-  'https://iopic.world/images/reslogistic.jpg',
-  'https://iopic.world/images/need&greed.jpg',
-  'https://iopic.world/images/image6.png',
-  'https://iopic.world/images/image7.png',
-  'https://iopic.world/images/image8.png',
-  'https://iopic.world/images/image9.png'
+  '/images/iopicworld.jpg',
+  '/images/together.jpg',
+  '/images/constructing.jpg',
+  '/images/image1.png',
+  '/images/image2.png',
+  '/images/image3.png',
+  '/images/tockenomics.jpg',
+  '/images/noisestop.png',
+  '/images/reslogistic.jpg',
+  '/images/need&greed.jpg',
+  '/images/image6.gif',
+  '/images/image7.png',
+  '/images/image8.png',
+  '/images/image9.png',
+  '/images/image10.png',
+  '/images/image11.png',
+  '/images/image12.png'
 ];
 
 const currentIndex = ref(0);

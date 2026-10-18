@@ -33,12 +33,13 @@
 
 <script setup lang="ts">
 import { ref, onMounted } from "vue";
+import { getFirebaseStorageUrl } from '@/lib/storageMedia';
 
 function prettifyTitle(filename: string) {
   return filename.replace(/\.mp4$/, "").replace(/_/g, " ");
 }
 function getThumb(filename: string) {
-  return `/videos/thumbs/${filename.replace(/\.mp4$/, ".jpg")}`;
+  return getFirebaseStorageUrl(`videos/thumbs/${filename.replace(/\.mp4$/, ".jpg")}`);
 }
 function fakeDuration(filename: string) {
   return "";
@@ -70,13 +71,13 @@ function selectVideo(video: any) {
 
 onMounted(async () => {
   try {
-    const res = await fetch("/videos/videoManifest.json");
+    const res = await fetch(getFirebaseStorageUrl('videos/videoManifest.json'));
     if (res.ok) {
       const manifest = await res.json();
       const mapped = manifest.map((filename: string, idx: number) => ({
         id: idx + 1,
         title: prettifyTitle(filename),
-        url: `/videos/${filename}`,
+        url: getFirebaseStorageUrl(`videos/${filename}`),
         thumb: getThumb(filename),
         duration: fakeDuration(filename),
         threads: assignThreads(filename),

@@ -39,6 +39,13 @@ describe('persistEntityIdentityProfile', () => {
         locality: 'GB:London',
       },
       biometricImagePath: 'users/entity-1/01.img',
+      groundingContext: {
+        connectionPulse: {
+          bluetooth: { supported: true, available: true, status: 'AVAILABLE' },
+          wifi: { supported: true, networkType: 'wifi', local: true, status: 'LOCAL_WIFI' },
+        },
+        selfGroundingPurchased: true,
+      },
     });
 
     expect(setDocMock).toHaveBeenCalledTimes(2);
@@ -49,6 +56,13 @@ describe('persistEntityIdentityProfile', () => {
         status: 'Grounded_Node',
         biometricVerified: true,
         identityProfileVersion: 2,
+        groundingContext: expect.objectContaining({
+          connectionPulse: expect.objectContaining({
+            bluetooth: expect.objectContaining({ status: 'AVAILABLE' }),
+            wifi: expect.objectContaining({ status: 'LOCAL_WIFI' }),
+          }),
+          selfGroundingPurchased: true,
+        }),
       }),
       { merge: true }
     );

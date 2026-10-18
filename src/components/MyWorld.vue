@@ -148,6 +148,8 @@ const userStore = useUserStore();
 const navLinks = [
   { label: 'Interaction', to: '/interaction', matches: ['/interaction', '/entity'] },
   { label: 'Connections', to: '/connections', matches: ['/connections'] },
+  { label: 'My Contacts', to: '/mycontacts', matches: ['/mycontacts'] },
+  { label: 'My Groups', to: '/mygroups', matches: ['/mygroups', '/mywifi', '/create-group', '/manage-groups', '/group'] },
   { label: 'My Devices', to: '/mydevices', matches: ['/mydevices'] },
   { label: 'Communication', to: '/communication', matches: ['/communication'] },
   { label: 'Commerce', to: '/commerce', matches: ['/commerce'] },

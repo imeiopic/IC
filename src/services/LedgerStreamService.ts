@@ -15,8 +15,10 @@ export interface LedgerMutation {
 
 class LedgerStreamService {
   private socket: WebSocket | null = null;
-  private mesh = useMeshStore();
-  
+  private get mesh() {
+    return useMeshStore();
+  }
+
   // Use shallowRef for reactive state management of connection status
   public isConnected = shallowRef(false);
 

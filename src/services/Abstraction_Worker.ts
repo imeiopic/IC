@@ -1,3 +1,5 @@
+export {};
+
 import wasmUrl from '@/assets/wasm/SovereignSpectral.wasm?url';
 
 let wasmInstance: any = null;

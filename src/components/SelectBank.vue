@@ -42,7 +42,7 @@ import { ref } from 'vue';
 import { useBankLinkingStore } from '../stores/bankLinking'; // Import the Pinia store
 
 // Use the user's UID from useAuth to pass to the store's linking function
-import { useAuth } from '@composables/useAuth';
+import { useAuth } from '@/composables/useAuth';
 const { user } = useAuth();
 
 const commonBanks = ref([

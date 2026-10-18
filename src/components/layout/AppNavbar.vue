@@ -1,35 +1,41 @@
 <template>
-  <nav class="navbar navbar-expand-lg navbar-dark bg-dark border-bottom border-zinc-800">
-    <CContainer fluid>
-      <div class="brand-group">
-        <a class="navbar-brand text-glow text-info font-black" href="#">VRE_NETWORK</a>
-        <span class="ms-3 text-info font-mono" style="font-size: 0.7rem;">
-          MESH_LATENCY: {{ mesh.meshLatency.toFixed(0) }}ms
-        </span>
+  <nav class="io-navbar">
+    <div class="nav-left">
+      <div class="brand-mark">
+        <span class="brand-core"></span>
       </div>
-      
-      <div class="d-flex align-items-center gap-3">
-        <div class="d-flex align-items-center gap-1 me-3">
-          <i :class="['bi', shieldActive ? 'bi-shield-fill-check' : 'bi-shield-slash', shieldClass]"></i>
-          <span :class="['fw-bold text-uppercase', shieldClass]" style="font-size: 0.65rem;">
-            {{ shieldActive ? 'SHIELD_ACTIVE' : 'SHIELD_OFF' }}
-          </span>
-        </div>
-
-        <span class="navbar-text me-3 text-white-50 font-mono small">
-          NODE: {{ truncatedUid }} | THREAD: T-{{ mesh.activeThreads }}
-        </span>
-
-        <CButtonGroup size="sm">
-          <CButton color="primary" variant="outline" @click="emit('open-profile')">PROFILE</CButton>
-          <CButton v-if="props.user" color="info" variant="outline" @click="goToIme">IME</CButton>
-          <CButton v-if="role === 'buyer'" color="info" variant="outline" @click="emit('open-rider')">RIDER</CButton>
-          <CButton v-if="role === 'driver'" color="warning" variant="outline" @click="emit('open-driver')">DRIVER</CButton>
-        </CButtonGroup>
-
-        <CButton color="danger" size="sm" @click="emit('logout')">LOGOUT</CButton>
+      <div class="brand-text">
+        <div class="brand-title">IOISM</div>
+        <div class="brand-subtitle">iopic.world</div>
+        <div class="brand-tagline">The portal to the Virtual Real Earth</div>
       </div>
-    </CContainer>
+    </div>
+
+    <div class="nav-center">
+      <div class="status-pill">
+        <span class="status-dot"></span>
+        <span>16/16 SYNCH</span>
+      </div>
+      <div class="status-pill subtle">
+        <span>Mesh Node: {{ truncatedUid }}</span>
+      </div>
+    </div>
+
+    <div class="nav-right">
+      <div class="status-pill accent">
+        <span class="lock-icon">⛨</span>
+        <span>SUID_ACTIVE</span>
+      </div>
+      <div class="nav-links">
+        <router-link to="/about" class="nav-link">About</router-link>
+        <router-link to="/usermanual" class="nav-link">User Manual</router-link>
+        <router-link to="/constitution" class="nav-link">Constitution</router-link>
+        <router-link to="/podcast" class="nav-link">Podcast</router-link>
+        <router-link to="/music" class="nav-link">Music</router-link>
+        <router-link to="/sysdocs" class="nav-link">Docs</router-link>
+      </div>
+      <button class="menu-toggle" type="button" @click="emit('open-profile')">[=]</button>
+    </div>
   </nav>
 </template>
 
@@ -52,13 +58,145 @@ const goToIme = () => {
   router.push('/ime');
 };
 
-// Optimization: Computed properties keep the template lean
-const shieldClass = computed(() => props.shieldActive ? 'text-success' : 'text-danger');
 const truncatedUid = computed(() => props.user?.uid?.substring(0, 8) ?? 'ANONYMOUS');
 
 </script>
 
 <style scoped>
-.text-glow { text-shadow: 0 0 8px rgba(0, 229, 255, 0.5); }
-.brand-group { display: flex; align-items: center; }
+.io-navbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.85rem 1.1rem;
+  background: rgba(3, 7, 18, 0.92);
+  backdrop-filter: blur(14px);
+  border-bottom: 1px solid rgba(0, 240, 255, 0.25);
+  box-shadow: 0 0 0 1px rgba(255,255,255,0.03) inset;
+  color: #f8fafc;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  position: sticky;
+  top: 0;
+  z-index: 60;
+}
+
+.nav-left, .nav-center, .nav-right {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.brand-mark {
+  width: 1.2rem;
+  height: 1.2rem;
+  border-radius: 50%;
+  border: 1px solid rgba(0, 240, 255, 0.7);
+  box-shadow: 0 0 10px rgba(0, 240, 255, 0.35);
+  display: grid;
+  place-items: center;
+}
+
+.brand-core {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #00f0ff 0%, #f59e0b 100%);
+}
+
+.brand-title {
+  font-size: 0.95rem;
+  font-weight: 800;
+  letter-spacing: 0.2em;
+  color: #fff;
+}
+
+.brand-subtitle {
+  font-size: 0.62rem;
+  letter-spacing: 0.24em;
+  color: #7dd3fc;
+  text-transform: uppercase;
+}
+
+.brand-tagline {
+  font-size: 0.52rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: rgba(125, 211, 252, 0.8);
+}
+
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.35rem 0.7rem;
+  border-radius: 999px;
+  background: rgba(255,255,255,0.06);
+  border: 1px solid rgba(255,255,255,0.08);
+  font-size: 0.72rem;
+  color: #e2e8f0;
+  white-space: nowrap;
+}
+
+.status-pill.accent {
+  color: #f59e0b;
+  border-color: rgba(245, 158, 11, 0.35);
+}
+
+.status-pill.subtle {
+  color: #7dd3fc;
+}
+
+.status-dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: #22c55e;
+  box-shadow: 0 0 8px #22c55e;
+}
+
+.lock-icon {
+  font-size: 0.8rem;
+}
+
+.nav-links {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+}
+
+.nav-link {
+  color: #f8fafc;
+  text-decoration: none;
+  font-size: 0.74rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  transition: color 0.2s ease, text-shadow 0.2s ease;
+}
+
+.nav-link:hover {
+  color: #00f0ff;
+  text-shadow: 0 0 8px rgba(0, 240, 255, 0.25);
+}
+
+.menu-toggle {
+  border: 1px solid rgba(0, 240, 255, 0.3);
+  background: rgba(255,255,255,0.05);
+  color: #fff;
+  padding: 0.35rem 0.6rem;
+  border-radius: 0.4rem;
+  cursor: pointer;
+}
+
+@media (max-width: 960px) {
+  .io-navbar {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .nav-center {
+    order: 3;
+    width: 100%;
+    justify-content: center;
+  }
+}
 </style>

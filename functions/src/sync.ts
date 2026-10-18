@@ -1,6 +1,10 @@
+import { initializeApp, getApps } from 'firebase-admin/app';
+import { FieldValue, getFirestore } from 'firebase-admin/firestore';
 import * as functions from 'firebase-functions';
-import * as admin from 'firebase-admin';
 import Stripe from 'stripe';
+
+const app = getApps().length ? getApps()[0] : initializeApp();
+const db = getFirestore(app);
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY || '', {
   apiVersion: '2023-10-16',
@@ -21,7 +25,6 @@ export const syncStripeProducts = functions.https.onCall(async (data, context) =
       expand: ['data.default_price'],
     });
 
-    const db = admin.firestore();
     const batch = db.batch();
 
     // 2. Map and write each product to the 'anchors' collection
@@ -46,7 +49,7 @@ export const syncStripeProducts = functions.https.onCall(async (data, context) =
         multiplier: multiplier,                                  // Used by IoD.value
         metadata: product.metadata || {},
         active: product.active,
-        lastSync: admin.firestore.FieldValue.serverTimestamp(),
+        lastSync: FieldValue.serverTimestamp(),
       };
 
       batch.set(anchorRef, anchorData, { merge: true });

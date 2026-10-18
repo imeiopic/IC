@@ -12,6 +12,14 @@ export interface AppUser extends User {
   equityTier?: string;
   lastTransit?: any; // Firestore Timestamp
   validatedBy?: string;
+  currentDeviceId?: string;
+  hasPendingDevice?: boolean;
+  deviceSummary?: {
+    trustedCount?: number;
+    pendingCount?: number;
+    revokedCount?: number;
+    knownCount?: number;
+  };
 }
 
 export type AuthUser = AppUser;

@@ -218,4 +218,74 @@ describe('Iopic Security Substrate: Firestore Rules', () => {
       await assertFails(adminDb.doc(docPath).get());
     });
   });
+
+  describe('Peer Handshake Substrate', () => {
+    const aliceId = 'alice_001';
+    const bobId = 'bob_002';
+    const charlieId = 'charlie_003';
+    const peerDocPath = `peerConnections/${[aliceId, bobId].sort().join('_')}`;
+
+    it('should allow two authenticated peers to create a QR handshake connection record', async () => {
+      const aliceDb = testEnv.authenticatedContext(aliceId).firestore();
+
+      await assertSucceeds(
+        aliceDb.doc(peerDocPath).set({
+          initiatorId: aliceId,
+          peerId: bobId,
+          participants: [aliceId, bobId],
+          status: 'PENDING',
+          mode: 'QR_HANDSHAKE',
+          createdAt: new Date(),
+          updatedAt: new Date()
+        })
+      );
+    });
+
+    it('should allow the other participant to read and accept the live handshake', async () => {
+      await testEnv.withSecurityRulesDisabled(async (context) => {
+        await context.firestore().doc(peerDocPath).set({
+          initiatorId: aliceId,
+          peerId: bobId,
+          participants: [aliceId, bobId],
+          status: 'PENDING',
+          mode: 'QR_HANDSHAKE',
+          createdAt: new Date(),
+          updatedAt: new Date()
+        });
+      });
+
+      const bobDb = testEnv.authenticatedContext(bobId).firestore();
+      await assertSucceeds(bobDb.doc(peerDocPath).get());
+      await assertSucceeds(
+        bobDb.doc(peerDocPath).update({
+          status: 'READY',
+          acceptedBy: bobId,
+          updatedAt: new Date()
+        })
+      );
+    });
+
+    it('should deny a non-participant from accessing a peer handshake', async () => {
+      await testEnv.withSecurityRulesDisabled(async (context) => {
+        await context.firestore().doc(peerDocPath).set({
+          initiatorId: aliceId,
+          peerId: bobId,
+          participants: [aliceId, bobId],
+          status: 'CONNECTED',
+          mode: 'QR_HANDSHAKE',
+          createdAt: new Date(),
+          updatedAt: new Date()
+        });
+      });
+
+      const charlieDb = testEnv.authenticatedContext(charlieId).firestore();
+      await assertFails(charlieDb.doc(peerDocPath).get());
+      await assertFails(
+        charlieDb.doc(peerDocPath).update({
+          status: 'DECLINED',
+          updatedAt: new Date()
+        })
+      );
+    });
+  });
 });

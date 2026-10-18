@@ -1,11 +1,9 @@
-import * as admin from 'firebase-admin';
+import { initializeApp, getApps } from 'firebase-admin/app';
+import { FieldValue, getFirestore } from 'firebase-admin/firestore';
 import * as functions from 'firebase-functions';
 
-if (!admin.apps.length) {
-  admin.initializeApp();
-}
-
-const db = admin.firestore();
+const app = getApps().length ? getApps()[0] : initializeApp();
+const db = getFirestore(app);
 
 type DeviceStatus = 'trusted' | 'pending' | 'revoked';
 
@@ -30,7 +28,7 @@ const buildDeviceSummary = async (uid: string) => {
   return summary;
 };
 
-exports.registerUserDevice = functions.https.onCall(async (data: any, context: any) => {
+export const registerUserDevice = functions.https.onCall(async (data: any, context: any) => {
   if (!context?.auth?.uid) {
     throw new functions.https.HttpsError('unauthenticated', 'The function must be called while authenticated.');
   }
@@ -47,7 +45,7 @@ exports.registerUserDevice = functions.https.onCall(async (data: any, context: a
 
   const deviceRef = userDevicesCollection(uid).doc(deviceId);
   const existing = await deviceRef.get();
-  const now = admin.firestore.FieldValue.serverTimestamp();
+  const now = FieldValue.serverTimestamp();
   const summaryBefore = await buildDeviceSummary(uid);
 
   let status: DeviceStatus = 'trusted';
@@ -104,7 +102,7 @@ exports.registerUserDevice = functions.https.onCall(async (data: any, context: a
   };
 });
 
-exports.listUserDevices = functions.https.onCall(async (_data: any, context: any) => {
+export const listUserDevices = functions.https.onCall(async (_data: any, context: any) => {
   if (!context?.auth?.uid) {
     throw new functions.https.HttpsError('unauthenticated', 'The function must be called while authenticated.');
   }
@@ -119,7 +117,7 @@ exports.listUserDevices = functions.https.onCall(async (_data: any, context: any
   };
 });
 
-exports.updateUserDeviceStatus = functions.https.onCall(async (data: any, context: any) => {
+export const updateUserDeviceStatus = functions.https.onCall(async (data: any, context: any) => {
   if (!context?.auth?.uid) {
     throw new functions.https.HttpsError('unauthenticated', 'The function must be called while authenticated.');
   }
@@ -139,7 +137,7 @@ exports.updateUserDeviceStatus = functions.https.onCall(async (data: any, contex
     throw new functions.https.HttpsError('not-found', 'Device record not found.');
   }
 
-  const now = admin.firestore.FieldValue.serverTimestamp();
+  const now = FieldValue.serverTimestamp();
   await deviceRef.set({
     status,
     lastStatusChangedAt: now,

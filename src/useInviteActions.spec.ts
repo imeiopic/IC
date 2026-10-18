@@ -3,14 +3,19 @@ import { useInviteActions } from './useInviteActions';
 import { doc, updateDoc, deleteDoc } from 'firebase/firestore';
 
 // Mock Firestore Substrate
-vi.mock('firebase/firestore', () => ({
-  doc: vi.fn(),
-  updateDoc: vi.fn(),
-  deleteDoc: vi.fn()
-}));
+vi.mock('firebase/firestore', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('firebase/firestore')>();
+  return {
+    ...actual,
+    doc: vi.fn(),
+    updateDoc: vi.fn(),
+    deleteDoc: vi.fn(),
+    getFirestore: vi.fn(() => ({})),
+  };
+});
 
 // Mock Firebase Configuration
-vi.mock('../firebase-config', () => ({
+vi.mock('./firebase', () => ({
   db: {}
 }));
 

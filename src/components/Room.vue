@@ -1,15 +1,19 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted } from 'vue';
-import { useRoomStore } from '@/stores/roomStore';
+import { computed, onMounted, onUnmounted } from 'vue';
+import { useRoomStore } from '../stores/roomStore';
 
 const roomStore = useRoomStore();
 
+const peerCountLabel = computed(() => `${roomStore.peers.length} grounded node${roomStore.peers.length === 1 ? '' : 's'}`);
+const hasPeers = computed(() => roomStore.peers.length > 0);
+
 onMounted(() => {
+  roomStore.setLocalUserId('user-current');
   roomStore.subscribeToPresence();
 });
 
 onUnmounted(() => {
-  // Logic: Terminate websocket listener
+  roomStore.unsubscribeFromPresence();
 });
 </script>
 
@@ -17,7 +21,10 @@ onUnmounted(() => {
   <div class="ideal-room-substrate">
     <header class="room-header">
       <h2 class="text-glow">IDEAL Room: {{ roomStore.roomName }}</h2>
-      <p class="node-count">Grounded Nodes: {{ roomStore.peers.length }}</p>
+      <p class="node-count">{{ peerCountLabel }}</p>
+      <p v-if="roomStore.isLoading" class="state-line">Syncing room presence...</p>
+      <p v-else-if="!roomStore.isSubscribed" class="state-line">Presence listener disconnected.</p>
+      <p v-else class="state-line">Presence listener active.</p>
     </header>
 
     <div v-if="roomStore.isHost" class="host-pulse-zone">
@@ -32,7 +39,11 @@ onUnmounted(() => {
       <p v-if="roomStore.invitationError" class="error-message">{{ roomStore.invitationError }}</p>
     </div>
 
-    <div class="peer-grid">
+    <div v-if="!hasPeers" class="empty-state">
+      No grounded peers are present in this chamber yet.
+    </div>
+
+    <div v-else class="peer-grid">
       <div v-for="peer in roomStore.peers" :key="peer.id" class="peer-node">
         <div class="status-orb" :class="{ 'grounded': peer.hasIopic, 'invited': peer.invited }"></div>
         <span class="peer-name">{{ peer.name }}</span>
@@ -48,6 +59,7 @@ onUnmounted(() => {
 .room-header { margin-bottom: 1.5rem; text-align: center; }
 .text-glow { color: #00e5ff; text-shadow: 0 0 10px #00e5ff; }
 .node-count { color: #888; font-size: 0.9rem; }
+.state-line { color: #7dd3fc; font-size: 0.8rem; margin-top: 0.35rem; }
 .pulse-btn { background: linear-gradient(45deg, #ffd700, #ffa500); color: #000; padding: 1rem 2rem; font-weight: bold; border: none; cursor: pointer; border-radius: 8px; transition: all 0.3s; }
 .pulse-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .peer-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 1rem; }
@@ -57,4 +69,5 @@ onUnmounted(() => {
 .status-orb.invited { background: #00e5ff; box-shadow: 0 0 8px #00e5ff; animation: pulse-invite 1s infinite; }
 @keyframes pulse-invite { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.2); } }
 .error-message { color: #ff0041; font-size: 0.85rem; margin-top: 1rem; }
+.empty-state { border: 1px dashed #2a2a2a; border-radius: 12px; padding: 1.25rem; text-align: center; color: #888; }
 </style>

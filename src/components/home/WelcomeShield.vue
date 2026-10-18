@@ -1,10 +1,10 @@
   <template>
     <div
-      class="fixed inset-0 bg-black z-50 flex flex-col items-center justify-center p-6 font-mono border-4 border-emerald-500/30 m-4 overflow-hidden"
+      class="fixed inset-0 bg-black z-40 flex flex-col items-center justify-center p-6 font-mono border-4 border-emerald-500/30 m-4 overflow-hidden pointer-events-none"
     >
       <div class="absolute inset-0 opacity-10 pointer-events-none grid-background"></div>
       <div class="scanline absolute inset-0 pointer-events-none"></div>
-      <div class="max-w-xl space-y-6 text-center relative z-10">      
+      <div class="max-w-xl space-y-6 text-center relative z-10 pointer-events-auto">
         <div class="text-xs text-neutral-500 tracking-widest animate-pulse font-mono uppercase">
           IOWB_SYSTEM_INITIALIZATION // I = VR² // SYSTEM_MODE: ONLINE
         </div>

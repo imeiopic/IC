@@ -49,11 +49,10 @@
 
 <script setup lang="ts">
 import { CButton, CSpinner } from '@coreui/vue';
-import { getApp } from 'firebase/app';
-import { getFunctions, httpsCallable } from 'firebase/functions';
 import { ref, watch } from 'vue';
-import { useAuth } from '../useAuth'; // Assuming useAuth provides the current user
+import { useAuth } from '../useAuth';
 import CamFaceCapture from './CamFaceCapture.vue';
+import { biometricVerifyCallable, send2faCallable, verify2FaCallable } from '../firebase';
 
 interface AuthUser {
   uid: string;
@@ -64,12 +63,14 @@ interface AuthUser {
 
 const emit = defineEmits(['login-success', 'login-failure']);
 
-const { user } = useAuth(); // Get the current authenticated user
+const { user, authInitialized } = useAuth();
 
 const isVerified = ref(false);
 const globalError = ref('');
 const isUploading = ref(false);
 const uploadMessage = ref<string | null>(null);
+const pendingImageData = ref<string | null>(null);
+const pendingLivenessAction = ref<string | null>(null);
 
 // 2FA Fallback states
 const show2faFallback = ref(false);
@@ -77,29 +78,41 @@ const twoFaCode = ref('');
 const isTwoFaVerifying = ref(false);
 const twoFaError = ref('');
 
-// Firebase Functions setup
-const functions = getFunctions(getApp());
-const biometricVerifyCallable = httpsCallable(functions, 'biometricVerify');
-
 const handleImageCaptured = (imageData: string, livenessAction: string | null) => {
-  console.log('FaceLogin: Image captured (preview only).');
-  // This event is primarily for parent components to get the image data if needed
+  pendingImageData.value = imageData;
+  pendingLivenessAction.value = livenessAction;
+  console.log('FaceLogin: Image captured and ready for upload.');
 };
 
 const handleUploadRequest = async (imageData: string, livenessAction: string | null) => {
-  if (!user.value?.uid) {
-    globalError.value = 'User not authenticated for biometric login.';
+  const resolvedImageData = imageData || pendingImageData.value;
+  const resolvedLivenessAction = livenessAction ?? pendingLivenessAction.value;
+
+  if (!resolvedImageData) {
+    globalError.value = 'No biometric image captured yet.';
     return;
   }
+
+  if (!user.value?.uid) {
+    try {
+      const initializedUser = await authInitialized();
+      if (!initializedUser?.uid) {
+        globalError.value = 'User not authenticated for biometric login.';
+        return;
+      }
+    } catch {
+      globalError.value = 'Unable to initialize authentication for biometric login.';
+      return;
+    }
+  }
   if (!(user.value as any)?.biometricEnrolled) {
-    globalError.value = 'Biometric profile not enrolled. Please enroll first.';
-    return;
+    console.warn('FaceLogin: biometricEnrolled flag not set, continuing with verification attempt.');
   }
 
   isUploading.value = true;
   uploadMessage.value = 'Verifying biometric data...';
   globalError.value = '';
-  show2faFallback.value = false; // Reset 2FA fallback on new attempt
+  show2faFallback.value = false;
   twoFaCode.value = '';
   isTwoFaVerifying.value = false;
   twoFaError.value = '';
@@ -107,8 +120,8 @@ const handleUploadRequest = async (imageData: string, livenessAction: string | n
   try {
     const response = await biometricVerifyCallable({
       uid: user.value.uid,
-      imageData,
-      livenessAction
+      imageData: resolvedImageData,
+      livenessAction: resolvedLivenessAction,
     });
     const result = response.data as {
       success: boolean;
@@ -118,18 +131,28 @@ const handleUploadRequest = async (imageData: string, livenessAction: string | n
 
     if (result.success) {
       isVerified.value = true;
-      console.log('FaceLogin: Biometric verification successful!');
-      emit('login-success'); // Notify parent of successful login
-    } else {
-      globalError.value = result.message || 'Biometric verification failed.';
-      if (result.biometricLoginStatus === 'failed_recognition') {
-        show2faFallback.value = true;
-      }
-      emit('login-failure', globalError.value);
+      emit('login-success');
+      return;
     }
+
+    globalError.value = result.message || 'Biometric verification failed.';
+    if (result.biometricLoginStatus === 'failed_recognition') {
+      show2faFallback.value = true;
+      try {
+        const codeResponse = await send2faCallable({ uid: user.value.uid });
+        const codeResult = codeResponse.data as { success?: boolean; message?: string };
+        if (!codeResult.success) {
+          globalError.value = codeResult.message || 'Unable to send 2FA code.';
+        }
+      } catch (codeError: any) {
+        globalError.value = codeError.message || 'Unable to send 2FA code.';
+      }
+    }
+    emit('login-failure', globalError.value);
   } catch (error: any) {
-    globalError.value = `Biometric Login Failed: ${error.message || 'Network Error'}`;
-    console.error('FaceLogin: Biometric verification API error:', error);
+    const message = error?.message || 'Network Error';
+    globalError.value = `Biometric Login Failed: ${message}`;
+    console.error('FaceLogin: biometric verification request failed', error);
     emit('login-failure', globalError.value);
   } finally {
     isUploading.value = false;
@@ -143,31 +166,45 @@ const handleCamCaptureError = (message: string) => {
 };
 
 const verifyTwoFaCode = async () => {
+  if (!user.value?.uid) {
+    try {
+      const initializedUser = await authInitialized();
+      if (!initializedUser?.uid) {
+        twoFaError.value = 'User not authenticated.';
+        return;
+      }
+    } catch {
+      twoFaError.value = 'Unable to initialize authentication for 2FA verification.';
+      return;
+    }
+  }
+
   isTwoFaVerifying.value = true;
   twoFaError.value = '';
   globalError.value = '';
 
-  // Simulate API call for 2FA verification
-  // In a real app, this would be an actual API call to your backend
-  // e.g., const response = await apiFetch('/verify2fa', { method: 'POST', body: JSON.stringify({ uid: user.value.uid, code: twoFaCode.value }) });
-  // const result = await response.json();
+  try {
+    const response = await verify2FaCallable({
+      uid: user.value.uid,
+      code: twoFaCode.value.trim(),
+    });
+    const result = response.data as { success: boolean; message?: string };
 
-  await new Promise((resolve) => setTimeout(resolve, 1500)); // Simulate network delay
-
-  const correctCode = '123456'; // Replace with actual backend verification
-
-  if (twoFaCode.value === correctCode) {
-    isVerified.value = true;
-    show2faFallback.value = false; // Hide 2FA UI on success
-    twoFaCode.value = '';
-    console.log('FaceLogin: 2FA verification successful!');
-    emit('login-success'); // Notify parent of successful login
-  } else {
-    twoFaError.value = 'Invalid 2FA code. Please try again.';
-    console.error('FaceLogin: 2FA verification failed.');
+    if (result.success) {
+      isVerified.value = true;
+      show2faFallback.value = false;
+      twoFaCode.value = '';
+      emit('login-success');
+    } else {
+      twoFaError.value = result.message || 'Invalid 2FA code. Please try again.';
+      emit('login-failure', '2FA failed.');
+    }
+  } catch (error: any) {
+    twoFaError.value = error.message || '2FA verification failed.';
     emit('login-failure', '2FA failed.');
+  } finally {
+    isTwoFaVerifying.value = false;
   }
-  isTwoFaVerifying.value = false;
 };
 
 // Watch for show2faFallback to become true and clear any previous 2FA state
@@ -181,7 +218,7 @@ watch(show2faFallback, (newVal) => {
 
 // Watch for user prop changes to reset state if user logs out or changes
 watch(
-  user,
+  () => user.value,
   (newUser) => {
     if (!newUser) {
       // Reset all states if user logs out
@@ -189,6 +226,8 @@ watch(
       globalError.value = '';
       isUploading.value = false;
       uploadMessage.value = null;
+      pendingImageData.value = null;
+      pendingLivenessAction.value = null;
       show2faFallback.value = false;
       twoFaCode.value = '';
       isTwoFaVerifying.value = false;

@@ -2,7 +2,7 @@
 const { registerNode, getNodes } = require('./mesh-nodes');
 
 router.post('/api/mesh/register', (req, res) => {
-  const { id, name, device, inviteAddress, connectCode, paymentStatus, inviterPays } = req.body;
+  const { id, name, device, inviteAddress } = req.body;
   if (!id || !name || !device) {
     return res.status(400).json({ error: 'Missing node info' });
   }
@@ -10,10 +10,7 @@ router.post('/api/mesh/register', (req, res) => {
   const inviterOk =
     inviteAddress &&
     (inviteAddress.trim().toLowerCase() === 'ime' || inviteAddress.trim().toLowerCase() === 'nono');
-  if (
-    !inviterOk &&
-    (!paymentStatus || (paymentStatus !== 'paid' && paymentStatus !== 'inviter_paid'))
-  ) {
+  if (!inviterOk) {
     return res.status(402).json({ error: 'Payment required' });
   }
   registerNode({
@@ -21,24 +18,13 @@ router.post('/api/mesh/register', (req, res) => {
     name,
     device,
     inviteAddress,
-    connectCode,
-    paymentStatus: inviterOk ? 'waived' : paymentStatus,
-    inviterPays
+    paymentStatus: 'waived'
   });
   res.json({
     status: 'registered',
-    dividendReleased: inviterOk || paymentStatus === 'paid' || paymentStatus === 'inviter_paid'
+    dividendReleased: inviterOk
   });
 });
-// Mount PayPal payment endpoint
-try {
-  const paypalApi = require('./paypal');
-  router.use(paypalApi);
-  console.log('PayPal API endpoint mounted.');
-} catch (e) {
-  console.warn('PayPal API endpoint not mounted:', e.message);
-}
-
 router.get('/api/mesh/nodes', (req, res) => {
   res.json({ nodes: getNodes() });
 });

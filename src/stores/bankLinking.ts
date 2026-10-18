@@ -2,8 +2,12 @@ import { defineStore } from 'pinia';
 import { ref, computed, watch } from 'vue';
 import { loadStripe } from '@stripe/stripe-js';
 import { getFunctions, httpsCallable } from 'firebase/functions';
+import { useMeshStore, MutationTypes } from '@/stores/meshStore';
+import { ledgerStream } from '@/services/LedgerStreamService';
 
 export const useBankLinkingStore = defineStore('bankLinking', () => {
+  const mesh = useMeshStore();
+
   // State
   let initialBanks = [];
   try {
@@ -21,6 +25,7 @@ export const useBankLinkingStore = defineStore('bankLinking', () => {
     );
   const isBankLinkingInProgress = ref(false);
   const bankLinkingError = ref<string | null>(null);
+  const bankLinkingSuccess = ref<string | null>(null);
   const tierColor = ref('#00e5ff');
   const iowbBalance = ref(0);
 
@@ -61,12 +66,17 @@ export const useBankLinkingStore = defineStore('bankLinking', () => {
       const stripe = await loadStripe(import.meta.env.VITE_STRIPE_PUBLIC_KEY);
       if (!stripe) throw new Error('Stripe SDK failed to load.');
 
-      const { session, error: stripeError } = await stripe.collectFinancialConnectionsAccounts({
+      const stripeResult = await stripe.collectFinancialConnectionsAccounts({
         clientSecret: result.data.clientSecret,
       });
 
-      if (stripeError) {
-        throw new Error(stripeError.message);
+      if ('error' in stripeResult && stripeResult.error) {
+        throw new Error(stripeResult.error.message);
+      }
+
+      const session = stripeResult.session ?? stripeResult.financialConnectionsSession;
+      if (!session) {
+        throw new Error('Stripe did not return a financial connections session.');
       }
 
       // 3. Verify and Securely Save the Connection via Backend
@@ -87,11 +97,44 @@ export const useBankLinkingStore = defineStore('bankLinking', () => {
         sessionId: session.id,
         accountId: verifyResult.data.accountId,
       });
+
+      try {
+        ledgerStream.broadcast(MutationTypes.BANK_CONNECTION_ESTABLISHED, {
+          bankId: bankDetails.id,
+          bankName: bankDetails.name,
+          accountId: verifyResult.data.accountId,
+          sessionId: session.id,
+        });
+      } catch (ledgerError) {
+        console.warn('[BANK_LINK_LEDGER_SYNC_FALLBACK]', ledgerError);
+      }
+
+      mesh.applyMutation({
+        type: MutationTypes.BANK_CONNECTION_ESTABLISHED,
+        payload: {
+          bankId: bankDetails.id,
+          bankName: bankDetails.name,
+          accountId: verifyResult.data.accountId,
+          sessionId: session.id,
+        },
+        sequenceId: Date.now(),
+        targetThread: mesh.activeThreads,
+        timestamp: Date.now(),
+      });
+
+      bankLinkingSuccess.value = `${bankDetails.name} linked successfully.`;
     } catch (err: any) {
       bankLinkingError.value = err.message || 'Failed to establish a secure link with the bank.';
     } finally {
       isBankLinkingInProgress.value = false;
     }
+  };
+
+  const initiateStripeFinancialLink = async (
+    _userId: string,
+    bankDetails: { id: string; name: string }
+  ) => {
+    return initiateBankLink(bankDetails);
   };
 
   const removeBankLink = async (bankId: string) => {
@@ -123,6 +166,9 @@ export const useBankLinkingStore = defineStore('bankLinking', () => {
 
   const setBankLinkingError = (msg: string | null) => {
     bankLinkingError.value = msg;
+    if (msg) {
+      bankLinkingSuccess.value = null;
+    }
   };
 
   const handleBankLinkExit = () => {
@@ -136,6 +182,7 @@ export const useBankLinkingStore = defineStore('bankLinking', () => {
   const resetBankLinkingState = () => {
     linkedBanks.value = [];
     bankLinkingError.value = null;
+    bankLinkingSuccess.value = null;
     isBankLinkingInProgress.value = false;
     iowbBalance.value = 0;
   };
@@ -144,10 +191,12 @@ export const useBankLinkingStore = defineStore('bankLinking', () => {
     linkedBanks,
     isBankLinkingInProgress,
     bankLinkingError,
+    bankLinkingSuccess,
     isBankLinked,
     tierColor,
     iowbBalance,
     initiateBankLink,
+    initiateStripeFinancialLink,
     removeBankLink,
     setBankLinkingError,
     handleBankLinkExit,

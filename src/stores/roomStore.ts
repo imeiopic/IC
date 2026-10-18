@@ -14,6 +14,9 @@ interface RoomState {
   peers: IPeer[];
   isInviting: boolean;
   invitationError: string | null;
+  isLoading: boolean;
+  isSubscribed: boolean;
+  localUserId: string | null;
 }
 
 export const useRoomStore = defineStore('room', {
@@ -24,30 +27,43 @@ export const useRoomStore = defineStore('room', {
     peers: [],
     isInviting: false,
     invitationError: null,
+    isLoading: true,
+    isSubscribed: false,
+    localUserId: null,
   }),
 
   getters: {
-    isHost: (state) => state.hostId === 'USER_CURRENT', // Logic: Match against local session
+    isHost: (state) => (state.localUserId ? state.hostId === state.localUserId : state.hostId === 'USER_CURRENT'),
   },
 
   actions: {
+    setLocalUserId(userId: string | null) {
+      this.localUserId = userId;
+    },
+
     async triggerGlobalInvitation() {
       this.isInviting = true;
       this.invitationError = null;
       try {
-        // Logic: Push handshake pulse to the 16-thread bus
         await new Promise((resolve) => setTimeout(resolve, 1000));
         console.log(`[ROOM_BUS] Invitation broadcast for room: ${this.id}`);
-      } catch (err: any) {
-        this.invitationError = err.message || 'Handshake failed.';
+      } catch (err: unknown) {
+        this.invitationError = err instanceof Error ? err.message : 'Handshake failed.';
       } finally {
         this.isInviting = false;
       }
     },
-    
-    // Placeholder for real-time listener binding
+
     subscribeToPresence() {
+      this.isLoading = false;
+      this.isSubscribed = true;
+      this.invitationError = null;
       console.log(`[ROOM_BUS] Subscribing to room ${this.id} presence...`);
-    }
-  }
+    },
+
+    unsubscribeFromPresence() {
+      this.isSubscribed = false;
+      this.isLoading = false;
+    },
+  },
 });

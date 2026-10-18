@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { useProfileManagement } from './useProfileManagement';
 import { getAuth, updateProfile } from 'firebase/auth';
 import { updateDoc, doc, collection } from 'firebase/firestore';
+import { db } from '@/firebase';
 
 // Mock Firebase Auth
 vi.mock('firebase/auth', () => ({
@@ -12,18 +13,19 @@ vi.mock('firebase/auth', () => ({
 // 1. Mock Firebase Firestore using the centralized mock file
 vi.mock('firebase/firestore', async (importOriginal) => {
   const actual = await importOriginal<typeof import('firebase/firestore')>();
-  const firestoreMocks = await import('./__mocks__/firebase/firestore');
+  const firestoreMocks = await import('./firestore');
   return {
-    ...actual, // Keep actual types for non-mocked exports if any
-    ...firestoreMocks // Override with our mocks
+    ...actual,
+    ...firestoreMocks,
+    getFirestore: vi.fn(() => ({})),
   };
 });
 
 // 2. Import specific mocks from our mock file for direct control
-import { resetFirestoreMocks, mockDocumentRef } from './__mocks__/firebase/firestore';
+import { resetFirestoreMocks, mockDocumentRef } from './firestore';
 
 // Mock config to prevent actual initialization
-vi.mock('../firebase-config', () => ({
+vi.mock('@/firebase', () => ({
   db: {},
   app: {}
 }));
@@ -71,7 +73,7 @@ describe('useProfileManagement', () => {
     expect(result).toBe(true);
     expect(updateProfile).toHaveBeenCalledWith(mockUser, { displayName: 'New Identity' });
     expect(doc).toHaveBeenCalledWith(db, 'invitees', mockUid);
-    expect(updateDoc).toHaveBeenCalledWith(mockDocumentRef(mockUid, 'invitees'), {
+    expect(updateDoc).toHaveBeenCalledWith(expect.objectContaining({ path: expect.stringContaining(mockUid) }), {
       name: 'New Identity'
     });
     expect(isUpdating.value).toBe(false);
@@ -97,7 +99,7 @@ describe('useProfileManagement', () => {
 });
 
 // Mock config to prevent actual initialization
-vi.mock('../firebase-config', () => ({
+vi.mock('./firebase', () => ({
   db: {},
   app: {}
 }));

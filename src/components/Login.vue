@@ -1,7 +1,7 @@
 <template>
   <div class="login-container">
     <img src="../assets/images/iologo.png" alt="IOPIC Logo" style="display:block;margin:0 auto 1.5rem auto;width:90px;" />
-    <h2>Login</h2>
+    <h2>{{ isImeRoute ? 'IME Login' : 'Login' }}</h2>
     <form @submit.prevent="login">
       <div>
         <label for="email">Email:</label>
@@ -14,6 +14,11 @@
       <button type="submit">Login</button>
       <div v-if="error" class="error">{{ error }}</div>
     </form>
+
+    <div class="face-login-panel">
+      <FaceEntry @login-success="handleFaceLoginSuccess" @login-failure="handleFaceLoginFailure" />
+      <p v-if="faceLoginMessage" class="face-login-message" :class="faceLoginMessageType">{{ faceLoginMessage }}</p>
+    </div>
     
     <div class="google-container" style="margin-top: 2rem; text-align: center;">
         <div style="margin-bottom: 0.5rem; font-weight: 500;">Log in with Google</div>
@@ -32,33 +37,67 @@
 
 <script setup lang="ts">
 /// <reference path="../firebase.js.d.ts" />
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { getAuth, signInWithEmailAndPassword, GoogleAuthProvider, signInWithPopup } from 'firebase/auth'
+import { app } from '../firebase'
+import { useAuth } from '@/composables/useAuth'
+import { grantMyWorldAccess } from '@/utils/myWorldSession'
+import FaceEntry from './FaceEntry.vue'
 const router = useRouter()
+const isImeRoute = computed(() => router.currentRoute.value.path.startsWith('/ime'))
+const { currentDeviceAccess } = useAuth()
+const postLoginPath = () => {
+  if (router.currentRoute.value.query.redirect === '/onboarding') {
+    return '/onboarding'
+  }
+
+  if (isImeRoute.value) {
+    return '/ime'
+  }
+
+  if (currentDeviceAccess.value?.status === 'trusted') {
+    grantMyWorldAccess()
+    return '/myworld'
+  }
+
+  return '/'
+}
+
 const googleSignup = async () => {
   error.value = ''
   try {
     const auth = getAuth(app)
     const provider = new GoogleAuthProvider()
     await signInWithPopup(auth, provider)
-    router.push({ name: 'MyWorld' })
+    router.push({ path: postLoginPath() })
   } catch (e: any) {
     error.value = e.message
   }
 }
-import app from '../firebase.js'
-
-const email = ref('')
-const password = ref('')
+const email = ref(isImeRoute.value ? 'imeiopic@gmail.com' : '')
+const password = ref(isImeRoute.value ? 'ime-dashboard-2026' : '')
 const error = ref('')
+const faceLoginMessage = ref('')
+const faceLoginMessageType = ref('info')
+
+const handleFaceLoginSuccess = () => {
+  faceLoginMessage.value = 'Face login successful. Opening the mesh.'
+  faceLoginMessageType.value = 'success'
+  router.push({ path: postLoginPath() })
+}
+
+const handleFaceLoginFailure = (message: string) => {
+  faceLoginMessage.value = message || 'Face login failed. Please try again.'
+  faceLoginMessageType.value = 'error'
+}
 
 const login = async () => {
   error.value = ''
   try {
     const auth = getAuth(app)
     await signInWithEmailAndPassword(auth, email.value, password.value)
-    router.push({ name: 'MyWorld' })
+    router.push({ path: postLoginPath() })
   } catch (e: any) {
     error.value = e.message
   }
@@ -120,5 +159,19 @@ button {
   cursor: pointer;
   margin-top: 1rem;
 }
+.face-login-panel {
+  margin-top: 1.5rem;
+  padding: 1rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #f8fafc;
+}
+.face-login-message {
+  margin-top: 0.75rem;
+  font-size: 0.9rem;
+}
+.face-login-message.success { color: #16a34a; }
+.face-login-message.error { color: #dc2626; }
+.face-login-message.info { color: #2563eb; }
 
 </style>

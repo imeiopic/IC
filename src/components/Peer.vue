@@ -11,18 +11,21 @@
       <div v-if="pendingNode.genesisAnchor" class="anchor-tag text-emerald-500 font-mono tiny mt-1 border border-emerald-900 d-inline-block px-2 bg-black">
         GENESIS_ANCHOR: {{ pendingNode.genesisAnchor }}
       </div>
+      <div v-if="peerError" class="status-alert text-danger font-mono tiny mt-2">{{ peerError }}</div>
     </header>
 
     <div class="handshake-view grid-layout mb-5 position-relative z-1">
       <div class="peer-stream position-relative border border-zinc-800 rounded overflow-hidden shadow-emerald bg-zinc-950">
-        <video ref="peerVideo" autoplay class="video-feed grayscale"></video>
+        <video ref="peerVideo" autoplay playsinline class="video-feed grayscale"></video>
         <div class="overlay-label bg-black text-info px-2 py-1 tiny font-black">INCOMING_NODE_STREAM</div>
-        <div class="biometric-overlay"></div> 
+        <div v-if="!pendingNode.id" class="stream-placeholder">Awaiting node signal...</div>
+        <div class="biometric-overlay"></div>
       </div>
-      
+
       <div class="local-stream position-relative border border-gold rounded overflow-hidden bg-zinc-950">
-        <video ref="localVideo" autoplay muted class="video-feed"></video>
+        <video ref="localVideo" autoplay muted playsinline class="video-feed"></video>
         <div class="overlay-label bg-black text-gold px-2 py-1 tiny font-black">VALIDATOR (YOU)</div>
+        <div v-if="!localStream" class="stream-placeholder">Camera initializing...</div>
         <div class="scan-line"></div>
       </div>
     </div>
@@ -59,14 +62,21 @@
         </div>
       </div>
       <div v-if="transferMsg" class="transfer-msg text-center mt-3 text-success font-mono tiny animate-pulse">>> {{ transferMsg }}</div>
+      <div v-if="statusMessage" class="transfer-msg text-center mt-2 text-emerald-500 font-mono tiny">{{ statusMessage }}</div>
     </section>
 
     <section class="peer-list-substrate mb-5 position-relative z-1">
       <h4 class="tiny font-black text-gold uppercase mb-3 tracking-widest">Grounded_Nodes_In_Range</h4>
-      <div class="peer-grid">
+      <div v-if="isLoadingPeers" class="peer-card d-flex align-items-center justify-content-center p-3 mb-2 bg-black border border-zinc-900 rounded text-zinc-500 tiny">
+        Synchronizing grounded nodes...
+      </div>
+      <div v-else-if="!groundedPeers.length" class="peer-card d-flex align-items-center justify-content-center p-3 mb-2 bg-black border border-zinc-900 rounded text-zinc-500 tiny">
+        No grounded peers are currently available.
+      </div>
+      <div v-else class="peer-grid">
         <div v-for="peer in groundedPeers" :key="peer.id" class="peer-card d-flex align-items-center p-3 mb-2 bg-black border border-zinc-900 rounded">
           <div class="equity-icon-wrap me-3">
-            <img :src="getPeerAsset(peer.equityTier)" alt="Tier" class="tier-img" :class="{ 'glow-sovereign': peer.equityTier >= 1000 }" />
+            <img :src="getPeerAsset(peer.equityTier)" alt="Tier" class="tier-img" :class="{ 'glow-sovereign': Number(peer.equityTier ?? 0) >= 1000 }" />
           </div>
           <div class="peer-meta text-start">
             <div class="peer-id font-mono text-white small">NODE_{{ peer.id.substring(0, 8) }}</div>
@@ -82,8 +92,8 @@
 
     <footer class="peer-footer d-flex justify-content-between align-items-center position-relative z-1">
       <button @click="rejectFriction" class="btn btn-outline-danger btn-sm font-black px-4 uppercase">REPORT_FRICTION</button>
-      <button :disabled="!allChecksPassed" @click="confirmSymmetry" class="btn btn-emerald-glow px-5 py-2 font-black uppercase">
-        GRANT_SYMMETRY
+      <button :disabled="!allChecksPassed || isBusy" @click="confirmSymmetry" class="btn btn-emerald-glow px-5 py-2 font-black uppercase">
+        {{ isBusy ? 'ANCHORING...' : 'GRANT_SYMMETRY' }}
       </button>
     </footer>
   </div>
@@ -92,11 +102,12 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue';
 import { useRoute } from 'vue-router';
-import { db } from '@/firebase'; // Resolved path to root
+import { db, transferIOBankFundsCallable } from '../firebase';
 import { doc, onSnapshot, updateDoc, serverTimestamp, collection, query, where } from 'firebase/firestore';
 import { useAuth } from '../composables/useAuth';
+import { getPeerAsset, getStatusClass, normalizeNodeId, isTransferAmountValid } from './peerLogic';
 
-const { user } = useAuth();
+const { user, ensureAuthInitialized } = useAuth();
 const route = useRoute();
 
 // Reactive State
@@ -107,6 +118,10 @@ const amount = ref(1600);
 const transferMsg = ref('');
 const localVideo = ref<HTMLVideoElement | null>(null);
 const localStream = ref<MediaStream | null>(null);
+const isBusy = ref(false);
+const statusMessage = ref('');
+const peerError = ref('');
+const isLoadingPeers = ref(true);
 
 const fromNode = computed(() => (user.value as any)?.uid?.substring(0, 12) || 'LOADING...');
 
@@ -116,73 +131,121 @@ const validationChecks = ref([
   { id: 3, label: 'Intent Alignment (Directive 16)', verified: false }
 ]);
 
-const allChecksPassed = computed(() => validationChecks.value.every(c => c.verified));
+const allChecksPassed = computed(() => validationChecks.value.every((check) => check.verified));
 
-// Camera Logic
 const initValidatorStream = async () => {
   try {
-    localStream.value = await navigator.mediaDevices.getUserMedia({ video: true });
-    if (localVideo.value) localVideo.value.srcObject = localStream.value;
+    if (!navigator.mediaDevices?.getUserMedia) {
+      throw new Error('Camera access is not supported in this browser.');
+    }
+
+    localStream.value = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+    if (localVideo.value) {
+      localVideo.value.srcObject = localStream.value;
+      await localVideo.value.play().catch(() => undefined);
+    }
   } catch (err) {
-    console.error("HARDWARE_FRICTION:", err);
+    const message = err instanceof Error ? err.message : 'Unable to initialize the validator camera.';
+    peerError.value = message;
+    console.error('HARDWARE_FRICTION:', err);
   }
 };
 
-// Asset Mapping
-const getPeerAsset = (tier: any) => {
-  const val = Number(tier);
-  if (val >= 1000) return '/images/1000$.jpg';
-  if (val >= 100) return '/images/100$.jpg';
-  if (val >= 10) return '/images/10$.jpg';
-  return '/images/1$.jpg';
-};
+onMounted(async () => {
+  try {
+    await ensureAuthInitialized();
+    await initValidatorStream();
 
-const getStatusClass = (s: string) => {
-  return s === 'SYMMETRY_GRANTED' ? 'text-emerald-500' : 'text-info';
-};
+    const rawNodeId = route.query.node as string | undefined;
+    const nodeId = normalizeNodeId(rawNodeId);
 
-onMounted(() => {
-  initValidatorStream();
-  
-  const nodeId = route.query.node as string;
-  if (nodeId) {
-    toNode.value = nodeId;
-    onSnapshot(doc(db, 'users', nodeId), (snap) => {
-      if (snap.exists()) pendingNode.value = { id: nodeId, ...snap.data() };
+    if (nodeId) {
+      toNode.value = nodeId;
+      const pendingRef = doc(db, 'users', nodeId);
+      onSnapshot(pendingRef, (snap) => {
+        if (snap.exists()) {
+          pendingNode.value = { id: nodeId, ...snap.data() };
+        } else {
+          pendingNode.value = { id: nodeId, genesisAnchor: '', equityTier: 0 };
+          peerError.value = 'The requested node is not available yet.';
+        }
+      });
+    }
+
+    const peersQuery = query(collection(db, 'users'), where('status', '==', 'EQUITY_GROUNDED'));
+    onSnapshot(peersQuery, (snap) => {
+      groundedPeers.value = snap.docs.map((docSnap) => ({ id: docSnap.id, ...docSnap.data() }));
+      isLoadingPeers.value = false;
     });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Unable to initialize peer validation.';
+    peerError.value = message;
+    console.error('PEER_INIT_ERROR:', err);
   }
-
-  // Real-time Peer Sync
-  const q = query(collection(db, 'users'), where('status', '==', 'EQUITY_GROUNDED'));
-  onSnapshot(q, (snap) => {
-    groundedPeers.value = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-  });
 });
 
 async function confirmSymmetry() {
-  if (!pendingNode.value.id || !user.value) return;
+  if (!pendingNode.value.id || !user.value || isBusy.value) return;
+
+  isBusy.value = true;
+  transferMsg.value = 'Anchoring symmetry...';
+
   try {
     const userRef = doc(db, 'users', pendingNode.value.id);
     await updateDoc(userRef, {
       identityStatus: 'SYMMETRY_GRANTED',
       verifiedBy: user.value.uid,
-      groundedAt: serverTimestamp()
+      groundedAt: serverTimestamp(),
     });
-    alert('SYMMETRY_GRANTED: Node anchored.');
-  } catch (e) { alert('TRANSIT_ERROR'); }
+    statusMessage.value = 'SYMMETRY_GRANTED: Node anchored.';
+    transferMsg.value = '';
+  } catch (err) {
+    peerError.value = 'Could not confirm symmetry. Please try again.';
+    console.error('SYMMETRY_ERROR:', err);
+  } finally {
+    isBusy.value = false;
+  }
 }
 
-const sendPeerIOTransfer = () => {
-  transferMsg.value = "Executing Transit Pulse...";
-  setTimeout(() => {
-    transferMsg.value = `SUCCESS: ${amount.value} IO$ Transferred.`;
-  }, 2000);
+const sendPeerIOTransfer = async () => {
+  if (!isTransferAmountValid(amount.value)) {
+    peerError.value = 'Transfer amount must be greater than zero.';
+    return;
+  }
+  if (!toNode.value.trim() || toNode.value.trim() === (user.value as any)?.uid) {
+    peerError.value = 'Choose a different connected recipient node.';
+    return;
+  }
+
+  transferMsg.value = 'Executing Transit Pulse...';
+  peerError.value = '';
+
+  try {
+    const transferId = typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID()
+      : `${Date.now()}_${Math.random().toString(36).slice(2)}`;
+    const result = await transferIOBankFundsCallable({
+      toNode: toNode.value.trim(),
+      amount: Number(amount.value),
+      transferId
+    });
+    const settled = result.data as { amount: number; status: string };
+    transferMsg.value = `${settled.status}: ${settled.amount} IO$ transferred.`;
+  } catch (err: any) {
+    transferMsg.value = '';
+    peerError.value = err?.message || 'The IO bank transfer could not be settled.';
+  }
 };
 
-function rejectFriction() { alert('FRICTION_REPORTED'); }
+function rejectFriction() {
+  peerError.value = 'Friction reported and queued for review.';
+}
 
 onUnmounted(() => {
-  if (localStream.value) localStream.value.getTracks().forEach(t => t.stop());
+  if (localStream.value) {
+    localStream.value.getTracks().forEach((track) => track.stop());
+    localStream.value = null;
+  }
 });
 </script>
 
@@ -197,6 +260,18 @@ onUnmounted(() => {
 .btn-emerald-glow { background: transparent; border: 1px solid #10b981; color: #10b981; transition: 0.3s; }
 .btn-emerald-glow:hover:not(:disabled) { background: #10b981; color: #000; box-shadow: 0 0 20px rgba(16, 185, 129, 0.5); }
 .btn-emerald-glow:disabled { opacity: 0.3; cursor: not-allowed; border-color: #333; color: #333; }
+.stream-placeholder {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.6);
+  color: #7dd3fc;
+  font-size: 0.75rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
 .tiny { font-size: 0.6rem; letter-spacing: 1px; }
 .font-black { font-weight: 900; }
 </style>

@@ -40,6 +40,31 @@
             <div v-else class="text-center py-4 opacity-25">NO_INCOMING_ORDERS</div>
           </CCardBody>
         </CCard>
+
+        <CCard class="bg-zinc-900 border-zinc-800 text-white mt-4">
+          <CCardHeader class="font-black italic text-warning">PAYMENT_ACCEPTANCE</CCardHeader>
+          <CCardBody>
+            <label class="d-flex align-items-start gap-2">
+              <input
+                v-model="acceptFiatOnly"
+                type="checkbox"
+                :disabled="isSavingPaymentAcceptance || !hasLinkedFiatBank"
+                @change="savePaymentAcceptance"
+              />
+              <span>Accept USD only by fiat bank-to-bank transfer</span>
+            </label>
+            <p class="small text-zinc-400 mt-2 mb-0">
+              Both the buyer and this entity must have a fiat bank account linked. Transfers are
+              completed outside Iopic.
+            </p>
+            <p v-if="!hasLinkedFiatBank" class="small text-warning mt-2 mb-0">
+              Link this entity's bank account before enabling fiat-only acceptance.
+            </p>
+            <p v-if="paymentAcceptanceError" class="small text-danger mt-2 mb-0">
+              {{ paymentAcceptanceError }}
+            </p>
+          </CCardBody>
+        </CCard>
       </CCol>
     </CRow>
   </CContainer>
@@ -48,9 +73,10 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted } from 'vue';
 import { db, auth } from '../firebase';
-import { collection, query, onSnapshot, doc, updateDoc, where, serverTimestamp, type Unsubscribe } from 'firebase/firestore';
+import { collection, query, onSnapshot, doc, getDoc, setDoc, updateDoc, where, serverTimestamp, type Unsubscribe } from 'firebase/firestore';
 import { useErrorStore } from '@/stores/error';
 import { useSuccessStore } from '@/stores/success';
+import type { EntityPaymentAcceptance } from '../services/ValueMesh';
 import type { Order } from '@/types/order';
 
 const sellerOrders = ref<Order[]>([]);
@@ -58,12 +84,27 @@ const isProcessing = ref(false);
 const userEquity = ref(0);
 const errorStore = useErrorStore();
 const successStore = useSuccessStore();
+const acceptFiatOnly = ref(false);
+const hasLinkedFiatBank = ref(false);
+const isSavingPaymentAcceptance = ref(false);
+const paymentAcceptanceError = ref<string | null>(null);
 
 let ordersUnsubscribe: Unsubscribe | null = null;
 
 const initSubstrates = () => {
   const user = auth.currentUser;
   if (!user) return;
+
+  void getDoc(doc(db, 'users', user.uid)).then((snapshot) => {
+    const userData = snapshot.data() || {};
+    acceptFiatOnly.value = userData.paymentAcceptance === 'FIAT_BANK_TRANSFER_ONLY';
+    hasLinkedFiatBank.value = Array.isArray(userData.linkedBanks) && userData.linkedBanks.some(
+      (bank: { status?: string; accountId?: string }) =>
+        bank.status === 'active' && Boolean(bank.accountId)
+    );
+  }).catch(() => {
+    paymentAcceptanceError.value = 'Could not load this entity payment setting.';
+  });
 
   ordersUnsubscribe = onSnapshot(
     query(collection(db, 'orders'), where('sellerID', '==', user.uid)),
@@ -75,6 +116,32 @@ const initSubstrates = () => {
       errorStore.setGlobalError('Failed to synchronize order substrate.');
     }
   );
+};
+
+const savePaymentAcceptance = async () => {
+  const user = auth.currentUser;
+  if (!user) return;
+
+  if (acceptFiatOnly.value && !hasLinkedFiatBank.value) {
+    acceptFiatOnly.value = false;
+    paymentAcceptanceError.value = 'Link a fiat bank account before enabling this option.';
+    return;
+  }
+
+  isSavingPaymentAcceptance.value = true;
+  paymentAcceptanceError.value = null;
+  const paymentAcceptance: EntityPaymentAcceptance = acceptFiatOnly.value
+    ? 'FIAT_BANK_TRANSFER_ONLY'
+    : 'IO_ONLY';
+
+  try {
+    await setDoc(doc(db, 'users', user.uid), { paymentAcceptance }, { merge: true });
+  } catch {
+    acceptFiatOnly.value = !acceptFiatOnly.value;
+    paymentAcceptanceError.value = 'Could not save this entity payment setting.';
+  } finally {
+    isSavingPaymentAcceptance.value = false;
+  }
 };
 
 const handleStatusUpdate = async (orderId: string, newStatus: Order['status']) => {

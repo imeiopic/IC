@@ -4,6 +4,7 @@ import {
   collection, query, where, onSnapshot, 
   runTransaction, doc, serverTimestamp 
 } from 'firebase/firestore';
+import { ValueMesh } from '../services/ValueMesh';
 
 export interface MarketItem {
   id: string;
@@ -68,13 +69,42 @@ export const useMarketStore = defineStore('market', {
           const txLogRef = doc(collection(db, 'transactions'));
 
           const [bSnap, sSnap] = await Promise.all([tx.get(buyerRef), tx.get(sellerRef)]);
-          const bBal = bSnap.data()?.iowb?.balance || 0;
+          const buyerData = bSnap.data() || {};
+          const sellerData = sSnap.data() || {};
+
+          if (sellerData.paymentAcceptance === 'FIAT_BANK_TRANSFER_ONLY') {
+            const hasActiveFiatBank = (userData: typeof buyerData) =>
+              Array.isArray(userData.linkedBanks) && userData.linkedBanks.some(
+                (bank: { status?: string; accountId?: string }) =>
+                  bank.status === 'active' && Boolean(bank.accountId)
+              );
+
+            ValueMesh.validateEntityPayment({
+              acceptance: 'FIAT_BANK_TRANSFER_ONLY',
+              currency: 'USD',
+              settlementMethod: 'FIAT_BANK_TRANSFER',
+              payerHasFiatBank: hasActiveFiatBank(buyerData),
+              entityHasFiatBank: hasActiveFiatBank(sellerData)
+            });
+
+            throw new Error('FIAT_BANK_TRANSFER_REQUIRED: Complete the USD transfer with your bank; Iopic does not move fiat funds.');
+          }
+
+          ValueMesh.validateEntityPayment({
+            acceptance: 'IO_ONLY',
+            currency: 'IO$',
+            settlementMethod: 'IO_BANK_TRANSFER',
+            payerHasFiatBank: false,
+            entityHasFiatBank: false
+          });
+
+          const bBal = buyerData.iowb?.balance || 0;
 
           if (bBal < item.price) throw new Error('INSUFFICIENT_EQUITY');
 
           // Execute atomic state update
           tx.update(buyerRef, { 'iowb.balance': bBal - item.price });
-          tx.update(sellerRef, { 'iowb.balance': (sSnap.data()?.iowb?.balance || 0) + item.price });
+          tx.update(sellerRef, { 'iowb.balance': (sellerData.iowb?.balance || 0) + item.price });
           tx.set(txLogRef, { 
             ...item, 
             buyerID: buyerId, 

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { IopicKernel } from "../IopicKernel";
+import { IopicKernel } from "./IopicKernel";
 
 describe("IopicKernel State Management", () => {
   it("should gracefully degrade and drop to EMERGENCY state if threads are compromised", () => {

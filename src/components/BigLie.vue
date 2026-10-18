@@ -117,9 +117,11 @@ const frictionLevel = computed(() => {
 
 const purge = (id) => {
   purgedSteps.value.push(id);
-  velocity.value = (velocity.value + 2.65).toFixed(2);
+
   if (purgedSteps.value.length === 3) {
     velocity.value = 8.09;
+  } else {
+    velocity.value = Number((velocity.value + 2.65).toFixed(2));
   }
 };
 </script>

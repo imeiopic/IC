@@ -41,29 +41,9 @@
 
 <script setup>
 import { ref, computed, onMounted } from "vue";
-import { getAuth, onAuthStateChanged } from "firebase/auth";
-import { getFirestore, doc, onSnapshot } from "firebase/firestore";
-import { initializeApp } from "firebase/app";
-
-// TODO: Replace with your actual Firebase config
-const firebaseConfig = {
-  apiKey: "YOUR_API_KEY",
-  authDomain: "YOUR_AUTH_DOMAIN",
-  projectId: "YOUR_PROJECT_ID",
-  storageBucket: "YOUR_STORAGE_BUCKET",
-  messagingSenderId: "YOUR_MESSAGING_SENDER_ID",
-  appId: "YOUR_APP_ID",
-};
-
-// Initialize Firebase (guard against double init)
-let app;
-try {
-  app = initializeApp(firebaseConfig);
-} catch (e) {
-  // Already initialized
-}
-const db = getFirestore();
-const auth = getAuth();
+import { onAuthStateChanged } from "firebase/auth";
+import { doc, onSnapshot } from "firebase/firestore";
+import { auth, db } from "../firebase";
 
 const balance = ref(0);
 const dividendActive = ref(false);
@@ -75,21 +55,30 @@ const formattedBalance = computed(() => {
 
 onMounted(() => {
   onAuthStateChanged(auth, (user) => {
-    if (user) {
-      // Listen to the user's vault document in Firestore
-      const vaultRef = doc(db, "users", user.uid, "vault", "current");
-      onSnapshot(vaultRef, (docSnap) => {
-        if (docSnap.exists()) {
-          const data = docSnap.data();
-          balance.value = data.balance || 0;
-          dividendActive.value = data.status === "SYMMETRICAL";
-          logs.value = (data.logs || []).map((log) => ({
-            time: new Date(log.timestamp).toLocaleTimeString(),
-            msg: `${log.type}: ${log.amount} IO$`,
-          }));
-        }
-      });
+    if (!user) {
+      balance.value = 0;
+      dividendActive.value = false;
+      logs.value = [];
+      return;
     }
+
+    const vaultRef = doc(db, "users", user.uid, "vault", "current");
+    onSnapshot(vaultRef, (docSnap) => {
+      if (!docSnap.exists()) {
+        balance.value = 0;
+        dividendActive.value = false;
+        logs.value = [];
+        return;
+      }
+
+      const data = docSnap.data();
+      balance.value = data?.balance || 0;
+      dividendActive.value = data?.status === "SYMMETRICAL";
+      logs.value = (data?.logs || []).map((log) => ({
+        time: log.timestamp ? new Date(log.timestamp).toLocaleTimeString() : "--:--",
+        msg: `${log.type || "EVENT"}: ${log.amount || 0} IO$`,
+      }));
+    });
   });
 });
 </script>

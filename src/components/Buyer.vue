@@ -8,6 +8,7 @@ const userStore = useUserStore();
 
 const searchQuery = ref('');
 const selectedItem = ref<any>(null);
+const purchaseError = ref<string | null>(null);
 
 // Computed view based on store state
 const currentMarketView = computed(() => {
@@ -29,7 +30,12 @@ onUnmounted(() => {
 
 const handlePurchase = async (item: any) => {
   if (!userStore.uid) return;
-  await marketStore.executePurchase(item, userStore.uid);
+  purchaseError.value = null;
+  try {
+    await marketStore.executePurchase(item, userStore.uid);
+  } catch (error) {
+    purchaseError.value = error instanceof Error ? error.message : 'PURCHASE_FAILED';
+  }
 };
 </script>
 
@@ -67,6 +73,9 @@ const handlePurchase = async (item: any) => {
           <CCardHeader class="font-black italic text-info">ACQUISITION_LEDGER</CCardHeader>
           <CCardBody>
             <h4 class="text-info font-black">{{ selectedItem.name }}</h4>
+            <p v-if="purchaseError" class="small text-warning" role="alert">
+              {{ purchaseError }}
+            </p>
             <CButton class="w-100 py-3 font-black" color="info" @click="handlePurchase(selectedItem)">
               CONFIRM_ACQUISITION
             </CButton>

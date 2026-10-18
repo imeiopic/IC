@@ -1,5 +1,6 @@
+import { initializeApp, getApps } from 'firebase-admin/app';
+import { FieldValue, getFirestore } from 'firebase-admin/firestore';
 import * as functions from 'firebase-functions';
-import * as admin from 'firebase-admin';
 
 interface InterlockNode {
   operatorName: string;
@@ -42,7 +43,8 @@ export const handleLedgerMutation = functions.https.onCall(async (request) => {
 
   const { targetSuid, valueDelta, rootSignature, operation = 'ADD' } = request.data;
   const protection = INTERLOCK_REGISTRY.get(targetSuid);
-  const db = admin.firestore();
+  const app = getApps().length ? getApps()[0] : initializeApp();
+  const db = getFirestore(app);
 
   // CRITICAL GUARD: Evaluate permanent freeze status from the Interlock Registry
   if (protection && protection.locked) {
@@ -61,7 +63,7 @@ export const handleLedgerMutation = functions.https.onCall(async (request) => {
       executor_uid: request.auth.uid,
       target_node: targetSuid,
       mutation_details: { valueDelta, operation },
-      timestamp: admin.firestore.FieldValue.serverTimestamp(),
+      timestamp: FieldValue.serverTimestamp(),
       status: 'INTERLOCK_DECOUPLED'
     });
 

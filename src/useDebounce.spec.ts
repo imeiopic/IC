@@ -1,20 +1,28 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+
+let unmountHandler: (() => void) | undefined;
+
+vi.mock('vue', async () => {
+  const actual = await vi.importActual<typeof import('vue')>('vue');
+  return {
+    ...actual,
+    onUnmounted: vi.fn((fn: () => void) => {
+      unmountHandler = fn;
+    }),
+  };
+});
+
+import { onUnmounted } from 'vue';
 import { useDebounce } from './useDebounce';
-import * as vue from 'vue';
 
 describe('useDebounce', () => {
-  let unmountHandler: (() => void) | undefined;
-
   beforeEach(() => {
     vi.useFakeTimers();
-    // Mock onUnmounted to capture the callback
-    vi.spyOn(vue, 'onUnmounted').mockImplementation((fn) => {
-      unmountHandler = fn as () => void;
-    });
+    unmountHandler = undefined;
+    vi.clearAllMocks();
   });
 
   afterEach(() => {
-    vi.restoreAllMocks();
     vi.useRealTimers();
     unmountHandler = undefined;
   });
@@ -71,7 +79,7 @@ describe('useDebounce', () => {
     const callback = vi.fn();
     const { run } = useDebounce(callback, 1000);
 
-    expect(vue.onUnmounted).toHaveBeenCalled();
+    expect(onUnmounted).toHaveBeenCalled();
     
     run();
     // Simulate component unmount

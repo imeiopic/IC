@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { IopicKernel } from "../IopicKernel";
-import { IopicChainPurge } from "../IopicChainPurge";
+import { IopicKernel } from "./IopicKernel";
+import { IopicChainPurge } from "./IopicChainPurge";
 
 describe("IopicChainPurge", () => {
   it("should successfully NAND-Absorb legacy chains and increase the Equation of Truth", async () => {

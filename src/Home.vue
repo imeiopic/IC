@@ -84,6 +84,43 @@
     </main>
 
     <div
+      v-if="show16ThreadStory"
+      class="modal fade show d-block"
+      tabindex="-1"
+      style="background: rgba(0, 0, 0, 0.85)"
+    >
+      <div class="modal-dialog modal-xl modal-dialog-centered">
+        <div class="modal-content bg-black border border-emerald-500 text-white overflow-hidden">
+          <div class="modal-header border-0 align-items-center justify-content-between px-4 pt-4">
+            <div>
+              <p class="text-zinc-400 font-mono tiny mb-1 uppercase tracking-widest">
+                INTRODUCTION // ON-CHAIN NARRATIVE
+              </p>
+              <h3 class="italic font-black uppercase mb-0">THE 16-THREAD REALITY</h3>
+            </div>
+            <button
+              type="button"
+              class="btn-close btn-close-white"
+              aria-label="Close"
+              @click="show16ThreadStory = false"
+            ></button>
+          </div>
+
+          <div class="modal-body p-0">
+            <video
+              class="w-100 d-block"
+              autoplay
+              muted
+              playsinline
+              controls
+              src="/videos/iopicworld.mp4"
+            ></video>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div
       v-if="onboardingStep > 0"
       class="modal fade show d-block"
       tabindex="-1"
@@ -249,7 +286,7 @@ onUnmounted(() => stopCamera());
 /* All your styles from before go here... */
 .home-page {
   min-height: 100vh;
-  background: url('/images/iopicworld.jpg') center center/cover no-repeat fixed;
+  background: url('/images/homebackground.jpg') center center/cover no-repeat fixed;
   position: relative;
   overflow-x: hidden;
 }

@@ -1,18 +1,36 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { useAuth } from './useAuth';
 import { onIdTokenChanged } from 'firebase/auth';
 import { auth } from '@/firebase';
 
-// 1. Capture the globally registered auth callback
-let authStateCallback: (user: any) => Promise<void>;
+const mockDoc = vi.hoisted(() => vi.fn());
+const mockOnSnapshot = vi.hoisted(() => vi.fn());
+const mockSetDoc = vi.hoisted(() => vi.fn());
+const mockServerTimestamp = vi.hoisted(() => 'mock-timestamp');
+
+const authState = vi.hoisted(() => {
+  let authStateCallback: ((user: any) => Promise<void>) | null = null;
+  return {
+    setAuthStateCallback: (callback: (user: any) => Promise<void>) => {
+      authStateCallback = callback;
+    },
+    getAuthStateCallback: () => authStateCallback,
+  };
+});
 
 // 2. Mock Firebase Auth
 vi.mock('firebase/auth', () => ({
   onIdTokenChanged: vi.fn((authInstance, callback) => {
     // Steal the callback so we can manually trigger Firebase auth events
-    authStateCallback = callback;
+    authState.setAuthStateCallback(callback);
     return vi.fn(); // Mock the unsubscribe function
   }),
+}));
+
+vi.mock('firebase/firestore', () => ({
+  doc: mockDoc,
+  onSnapshot: mockOnSnapshot,
+  setDoc: mockSetDoc,
+  serverTimestamp: mockServerTimestamp,
 }));
 
 // 3. Mock the Firebase app instance
@@ -20,11 +38,21 @@ vi.mock('@/firebase', () => ({
   auth: {
     currentUser: null,
   },
+  db: {},
 }));
+
+import { useAuth } from './useAuth';
 
 describe('useAuth.ts Composable', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+
+    mockDoc.mockReset();
+    mockOnSnapshot.mockReset();
+    mockSetDoc.mockReset();
+    mockOnSnapshot.mockReturnValue(() => {});
+    mockDoc.mockImplementation(() => ({ path: 'mock-user-path' }));
+    mockSetDoc.mockResolvedValue(undefined);
 
     // 4. Reset the singleton state before each test so they don't pollute each other
     const { isInitialized, user, claims } = useAuth();
@@ -38,7 +66,7 @@ describe('useAuth.ts Composable', () => {
     const { user, claims, isInitialized, isAdmin, isEditor, isSystem } = useAuth();
 
     // Simulate Firebase returning no user
-    await authStateCallback(null);
+    await authState.getAuthStateCallback()?.(null);
 
     expect(isInitialized.value).toBe(true);
     expect(user.value).toBeNull();
@@ -59,9 +87,9 @@ describe('useAuth.ts Composable', () => {
     };
 
     // Simulate Firebase returning a logged-in user
-    await authStateCallback(mockUser);
+    await authState.getAuthStateCallback()?.(mockUser);
 
-    expect(user.value).toBe(mockUser);
+    expect(user.value).toEqual(mockUser);
     expect(mockUser.getIdTokenResult).toHaveBeenCalled();
     expect(claims.value).toEqual({ admin: true, system: true });
 
@@ -93,13 +121,13 @@ describe('useAuth.ts Composable', () => {
 
     // Simulate Firebase finally responding a few milliseconds later
     setTimeout(() => {
-      authStateCallback(mockUser);
+      authState.getAuthStateCallback()?.(mockUser);
     }, 10);
 
     // Now await it. The watcher inside ensureAuthInitialized should resolve this promise!
     const result = await initPromise;
 
-    expect(result).toBe(mockUser);
+    expect(result).toEqual(mockUser);
     expect(isInitialized.value).toBe(true);
   });
 
@@ -116,7 +144,7 @@ describe('useAuth.ts Composable', () => {
 
     // 1. Execute initial login
     auth.currentUser = mockUser as any;
-    await authStateCallback(mockUser);
+    await authState.getAuthStateCallback()?.(mockUser);
 
     expect(claims.value).toEqual({ editor: true });
 

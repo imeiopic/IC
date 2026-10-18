@@ -36,6 +36,21 @@
           </CCardBody>
         </CCard>
       </CCol>
+
+      <CCol sm="12">
+        <CCard class="bg-zinc-900 border-warning text-warning shadow-warning menu-card h-100" @click="transitTo('UsbConnect')">
+          <CCardBody class="d-flex align-items-center p-4">
+            <div class="icon-substrate me-4">
+              <i class="bi bi-usb-symbol display-4"></i>
+            </div>
+            <div class="text-start">
+              <h4 class="font-black italic m-0">USB_CONNECT</h4>
+              <p class="tiny m-0 opacity-75">Seal a direct physical bridge</p>
+            </div>
+            <i class="bi bi-chevron-right ms-auto h4 opacity-25"></i>
+          </CCardBody>
+        </CCard>
+      </CCol>
     </CRow>
 
     <div class="footer-logic mt-5 pt-5 text-center">
@@ -82,6 +97,10 @@ const transitTo = (nodeName: string) => {
 
 .shadow-success {
   box-shadow: 0 0 20px rgba(40, 167, 69, 0.15) !important;
+}
+
+.shadow-warning {
+  box-shadow: 0 0 20px rgba(255, 193, 7, 0.15) !important;
 }
 
 .max-w-md {

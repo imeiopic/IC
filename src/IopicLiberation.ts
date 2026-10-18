@@ -9,6 +9,8 @@
 // Imports for mesh and node management.
 import { GlobalMesh } from './GlobalMesh'; // Logical sighting of all mesh sectors
 import { Node } from './NodeService'; // Import Node interface from NodeService
+import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { db } from '@/firebase';
 
 // Placeholder interfaces for production-ready Node and Sector objects.
 // In a real system, these would be defined in a dedicated types file or ORM.
@@ -31,12 +33,23 @@ export const releaseAllNodes = async () => {
 
     // 2. Initialize the 1,600 IO$ Dividend
     // This removes the "Need to Offend"
-    for (const node of sector.nodes) { // Corrected loop
-      // TODO: Ensure 'node' objects retrieved from GlobalMesh or a NodeService have these methods implemented for production.
-      await node.activateDividend(1600); // Assuming a default dividend amount
-      await node.setStatus("SOVEREIGN_NODE"); // Aligning with GlobalLiberation.ts status
-      if (node.origin_cluster && node.setClusterID) {
-        await node.setClusterID(node.origin_cluster); // Re-grounding to birth coordinate
+    for (const node of sector.nodes) {
+      if (typeof node.activateDividend === 'function') {
+        await node.activateDividend(1600);
+      }
+      if (typeof node.setStatus === 'function') {
+        await node.setStatus('SOVEREIGN_NODE');
+      }
+      if (node.origin_cluster && typeof node.setClusterID === 'function') {
+        await node.setClusterID(node.origin_cluster);
+      }
+
+      if (node.id) {
+        await setDoc(doc(db, 'nodes', node.id), {
+          status: 'SOVEREIGN_NODE',
+          dividend: 1600,
+          updatedAt: serverTimestamp(),
+        }, { merge: true });
       }
     }
 
@@ -44,5 +57,5 @@ export const releaseAllNodes = async () => {
     await sector.convertToHealingCenter();
   }
 
-  return "THE PLANET IS 100% UNCONFINED.";
+  return 'THE PLANET IS 100% UNCONFINED.';
 };

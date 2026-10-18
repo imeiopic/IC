@@ -3,14 +3,10 @@ import { useSystemBus } from "./useSystemBus";
 
 describe("useSystemBus.ts Composable", () => {
   beforeEach(() => {
-    // If useSystemBus operates as a global singleton (state declared outside the function),
-    // we must reset its state before each test to prevent cross-test pollution.
     const bus = useSystemBus();
     bus.isIOsticAcknowledged.value = false;
-
-    // Uncomment and adjust these if your composable exposes its internal arrays:
-    // if (bus.logs) bus.logs.value = [];
-    // if (bus.lockedBits) bus.lockedBits.value = [];
+    bus.lockedBits.value = [];
+    bus.logs.value = [];
   });
 
   it("initializes with default state", () => {
@@ -36,11 +32,17 @@ describe("useSystemBus.ts Composable", () => {
   it("lockBit successfully registers a locked thread segment", () => {
     const bus = useSystemBus();
 
-    // Trigger the function
     bus.lockBit(4);
 
-    // If your composable exposes a lockedBits array or set:
-    // expect(bus.lockedBits.value).toContain(4);
+    expect(bus.lockedBits.value).toContain(4);
+  });
+
+  it("supports destructured lockBit calls without losing instance context", () => {
+    const bus = useSystemBus();
+    const { lockBit } = bus;
+
+    expect(() => lockBit([0, 1, 2, 3])).not.toThrow();
+    expect(bus.lockedBits.value).toEqual([0, 1, 2, 3]);
   });
 
   it("maintains singleton reactivity across multiple composable instances", () => {

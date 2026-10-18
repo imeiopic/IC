@@ -1,6 +1,5 @@
-import { ref } from 'vue'; // Removed onMounted, onUnmounted
+import { ref } from 'vue';
 import {
-  getAuth,
   onAuthStateChanged,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
@@ -8,7 +7,7 @@ import {
   sendPasswordResetEmail,
   type User,
 } from 'firebase/auth';
-import { auth } from './firebase'; // Assuming 'auth' is exported from firebase.ts
+import { auth } from './firebase';
 
 // Reactive state for authentication
 const user = ref<User | null>(null);
@@ -27,17 +26,17 @@ authInitializedPromise = new Promise((resolve) => {
 // Function to start the Firebase Auth state listener
 // This should be called once at application startup (e.g., in main.ts or Pinia store)
 export function startAuthListener() {
-  // This listener will persist for the lifetime of the application
   onAuthStateChanged(auth, (firebaseUser) => {
     user.value = firebaseUser;
     isLoading.value = false;
     if (resolveAuthInitialized) {
       resolveAuthInitialized(firebaseUser);
-      resolveAuthInitialized = null; // Ensure it's only resolved once
+      resolveAuthInitialized = null;
     }
-    // No explicit unsubscribe here as this listener is intended to be global and persistent.
   });
 }
+
+startAuthListener();
 
 /**
  * Composable for managing Firebase Authentication state and actions.

@@ -121,6 +121,48 @@
             </CForm>
           </CCardBody>
         </CCard>
+
+        <CCard class="bg-zinc-900 border-info text-white shadow-glow mt-4">
+          <CCardHeader class="font-black italic text-info">DEVICE_MATRIX</CCardHeader>
+          <CCardBody>
+            <p v-if="currentDeviceMessage" class="device-banner" :class="currentDeviceStatusClass">{{ currentDeviceMessage }}</p>
+            <div v-if="deviceManagementError" class="text-danger tiny mb-3">{{ deviceManagementError }}</div>
+            <div v-if="isLoadingDevices" class="tiny text-info">SYNCING_DEVICE_LEDGER...</div>
+            <div v-else-if="devices.length === 0" class="tiny text-zinc-400">NO_DEVICE_RECORDS_FOUND.</div>
+            <div v-else class="device-list">
+              <div v-for="device in devices" :key="device.deviceId" class="device-item">
+                <div class="device-main">
+                  <div class="device-title-row">
+                    <strong>{{ device.label || 'Unknown device' }}</strong>
+                    <span class="device-status" :class="`status-${device.status}`">{{ device.status.toUpperCase() }}</span>
+                  </div>
+                  <div class="tiny text-zinc-400">{{ device.metadata?.platform || 'unknown platform' }} | {{ device.metadata?.language || 'unknown locale' }}</div>
+                  <div class="tiny text-zinc-500">DEVICE_ID: {{ device.deviceId }}</div>
+                </div>
+                <div class="device-actions">
+                  <CButton
+                    v-if="device.status !== 'trusted'"
+                    color="success"
+                    size="sm"
+                    variant="outline"
+                    @click="trustDevice(device.deviceId)"
+                  >
+                    TRUST
+                  </CButton>
+                  <CButton
+                    v-if="device.status !== 'revoked'"
+                    color="danger"
+                    size="sm"
+                    variant="outline"
+                    @click="revokeDevice(device.deviceId)"
+                  >
+                    REVOKE
+                  </CButton>
+                </div>
+              </div>
+            </div>
+          </CCardBody>
+        </CCard>
       </CCol>
     </CRow>
   </CContainer>
@@ -133,10 +175,21 @@ import { doc, updateDoc } from 'firebase/firestore';
 import { useUserStore } from '../stores/userStore';
 import { useErrorStore } from '../stores/error';
 import { useSuccessStore } from '../stores/success'; // Import success store
+import { useDeviceManagement } from '../composables/useDeviceManagement';
 
 const userStore = useUserStore();
 const errorStore = useErrorStore();
 const successStore = useSuccessStore(); // Initialize success store
+const {
+  devices,
+  currentDeviceStatus,
+  currentDeviceMessage,
+  isLoadingDevices,
+  deviceManagementError,
+  listDevices,
+  trustDevice,
+  revokeDevice,
+} = useDeviceManagement();
 
 const userDisplayNameLocal = ref(''); // Local ref for the input field
 const isProcessing = ref(false);
@@ -148,11 +201,19 @@ const localProfilePictureUrl = ref<string | null>(null); // For immediate previe
 const isUploading = ref(false);
 const showConfirmDeleteDialog = ref(false); // New state for confirmation dialog
 const isDeleting = ref(false); // New state for deleting
+const currentDeviceStatusClass = computed(() => ({
+  'text-warning': currentDeviceStatus.value === 'pending',
+  'text-success': currentDeviceStatus.value === 'trusted',
+  'text-danger': currentDeviceStatus.value === 'revoked',
+}));
 
 // Initialize displayName from userStore data when component mounts or user data changes
 onMounted(() => {
   if (userStore.userDisplayName) {
     userDisplayNameLocal.value = userStore.userDisplayName;
+  }
+  if (userStore.currentUser) {
+    void listDevices();
   }
 });
 
@@ -309,5 +370,49 @@ const confirmDeleteProfilePicture = async () => {
 }
 .italic {
   font-style: italic;
+}
+.device-banner {
+  margin-bottom: 1rem;
+}
+.device-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+.device-item {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.9rem;
+  border: 1px solid rgba(125, 211, 252, 0.2);
+  border-radius: 10px;
+  background: rgba(2, 6, 23, 0.7);
+}
+.device-main {
+  min-width: 0;
+}
+.device-title-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+.device-status {
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+}
+.status-trusted {
+  color: #22c55e;
+}
+.status-pending {
+  color: #facc15;
+}
+.status-revoked {
+  color: #ef4444;
+}
+.device-actions {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
 }
 </style>

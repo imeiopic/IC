@@ -45,6 +45,25 @@ const routes: Array<RouteRecordRaw> = [
     } as RouteMeta,
   },
   {
+    path: '/intreface-enter',
+    name: 'IntrefaceEnter',
+    component: () => import('@/components/IntrefaceEnter.vue'),
+    meta: {
+      title: 'Interface Entry',
+      description: 'Global mesh gateway portal',
+      layout: 'full-screen',
+    } as RouteMeta,
+  },
+  {
+    path: '/interface-enter',
+    redirect: { name: 'IntrefaceEnter' },
+    meta: {
+      title: 'Interface Entry',
+      description: 'Alias for the global mesh gateway portal',
+      layout: 'full-screen',
+    } as RouteMeta,
+  },
+  {
     path: '/home-legacy',
     name: 'legacy-home',
     redirect: { name: 'MyWorld' },
@@ -297,6 +316,16 @@ const routes: Array<RouteRecordRaw> = [
     meta: {
       title: 'About',
       description: 'About Iopic and the global mesh',
+      layout: 'default',
+    } as RouteMeta,
+  },
+  {
+    path: '/usermanual',
+    name: 'UserManual',
+    component: () => import('../../UserManual.vue'),
+    meta: {
+      title: 'User Manual',
+      description: 'Operator manual for the 16-thread mesh, onboarding, and equilibrium',
       layout: 'default',
     } as RouteMeta,
   },

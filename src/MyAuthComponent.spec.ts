@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { mount } from '@vue/test-utils';
 import { defineComponent, ref } from 'vue';
 import { createPinia, setActivePinia } from 'pinia';
+import { useAuth } from '../useAuth';
 
 // Import the mock functions and reactive refs from your mock file
 import {

@@ -9,12 +9,31 @@ export interface EntityIdentityLocation {
   locality: string;
 }
 
+export interface EntityIdentityGroundingContext {
+  connectionPulse?: {
+    bluetooth?: {
+      supported?: boolean;
+      available?: boolean;
+      status?: string;
+    };
+    wifi?: {
+      supported?: boolean;
+      networkType?: string;
+      local?: boolean;
+      downlink?: number;
+      status?: string;
+    };
+  };
+  selfGroundingPurchased?: boolean;
+}
+
 export interface EntityIdentityProfilePayload {
   fullName: string;
   biometricVerified: boolean;
   location?: EntityIdentityLocation;
   biometricImagePath?: string;
   status?: string;
+  groundingContext?: EntityIdentityGroundingContext;
 }
 
 export const persistEntityIdentityProfile = async (
@@ -33,6 +52,7 @@ export const persistEntityIdentityProfile = async (
     identityProfileVersion: 2,
     location: payload.location ?? null,
     biometricImagePath: payload.biometricImagePath ?? null,
+    groundingContext: payload.groundingContext ?? null,
     groundedAt: serverTimestamp(),
   };
 

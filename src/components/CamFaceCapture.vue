@@ -1,38 +1,27 @@
 <template>
   <div class="cam-face-capture">
     <h2>Face Capture for {{ props.userName || 'User' }}</h2>
+    <p class="helper-text">Center your face in the frame, then capture it to continue.</p>
     <div class="video-container">
-      <video ref="videoElement" autoplay playsinline></video>
+      <video ref="videoElement" autoplay playsinline muted></video>
+      <div class="face-guide" aria-hidden="true"></div>
       <canvas ref="canvasElement" style="display: none"></canvas>
-      <div v-if="isLivenessCheckActive" class="liveness-overlay">
-        <p class="liveness-prompt">{{ livenessPrompt }}</p>
-        <div class="liveness-spinner"></div>
-      </div>
     </div>
-
-    <div class="controls">
-      <button @click="startCamera" :disabled="cameraActive">Start Camera</button>
-      <button @click="stopCamera" :disabled="!cameraActive">Stop Camera</button>
-      <button @click="initiateLivenessCapture" :disabled="!cameraActive || isLivenessCheckActive">
-        Capture Face
-      </button>
-    </div>
-
-    <div v-if="capturedImage" class="captured-preview">
-      <h3>Captured Image:</h3>
-      <img :src="capturedImage" alt="Captured Face" />
-      <button @click="clearCapturedImage">Retake</button>
-      <button @click="uploadCapturedImage" :disabled="props.isUploading">
-        {{
-          props.isUploading ? props.uploadMessage || 'Uploading...' : 'Upload for Biometric Capture'
-        }}
-      </button>
-    </div>
+    <button
+      class="capture-button"
+      :disabled="!cameraActive || props.isUploading"
+      @click="captureFace"
+    >
+      {{ props.isUploading ? props.uploadMessage || 'Processing...' : 'Capture Face' }}
+    </button>
+    <div v-if="!cameraActive && !errorMessage" class="state-pill">Starting camera...</div>
+    <div v-if="errorMessage" class="error-pill">{{ errorMessage }}</div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted } from 'vue';
+import { ref, onMounted, onUnmounted, watch } from 'vue';
+import { buildFaceCropRect } from '../utils/faceCrop';
 
 // Define props
 const props = defineProps<{
@@ -51,49 +40,74 @@ const emit = defineEmits<{
 const videoElement = ref<HTMLVideoElement | null>(null);
 const canvasElement = ref<HTMLCanvasElement | null>(null);
 
-// Reactive state
 const cameraActive = ref(false);
-const capturedImage = ref<string | null>(null);
+const errorMessage = ref('');
 let mediaStream: MediaStream | null = null;
+let cameraStartPromise: Promise<void> | null = null;
 
-// Liveness detection state
-const isLivenessCheckActive = ref(false);
-const livenessPrompt = ref('');
-const livenessActions = [
-  'Please blink your eyes',
-  'Please turn your head slightly left',
-  'Please turn your head slightly right',
-  'Please smile briefly',
-  'Please open and close your mouth'
-];
-const livenessActionSequence = ref<string[]>([]); // Stores the sequence for the current capture
-const currentLivenessActionIndex = ref<number>(0); // Tracks current action in sequence
-
-/**
- * Starts the camera and displays the feed in the video element.
- */
 async function startCamera() {
-  if (!videoElement.value) {
-    // Removed capturedImage.value = null; as it's not needed here
-    emit('error', 'Video element not found.');
+  if (cameraActive.value && mediaStream) {
     return;
   }
+
+  if (cameraStartPromise) {
+    await cameraStartPromise;
+    return;
+  }
+
+  errorMessage.value = '';
+
+  cameraStartPromise = (async () => {
+    if (!videoElement.value) {
+      errorMessage.value = 'Video element not found.';
+      emit('error', errorMessage.value);
+      return;
+    }
+
+    if (!navigator.mediaDevices?.getUserMedia) {
+      errorMessage.value = 'Camera API is unavailable in this browser.';
+      emit('error', errorMessage.value);
+      return;
+    }
+
+    try {
+      mediaStream = await navigator.mediaDevices.getUserMedia({
+        video: {
+          facingMode: 'user',
+          width: { ideal: 640 },
+          height: { ideal: 480 }
+        }
+      });
+
+      if (!videoElement.value) {
+        mediaStream.getTracks().forEach((track) => track.stop());
+        return;
+      }
+
+      videoElement.value.srcObject = mediaStream;
+      await videoElement.value.play().catch(() => undefined);
+      videoElement.value.style.transform = 'scaleX(-1)';
+      cameraActive.value = true;
+      console.log('CamFaceCapture: Camera started successfully.');
+    } catch (err: any) {
+      console.error('Error accessing camera:', err);
+      errorMessage.value = `Failed to access camera: ${err.message || err}`;
+      emit('error', errorMessage.value);
+      cameraActive.value = false;
+      if (mediaStream) {
+        mediaStream.getTracks().forEach((track) => track.stop());
+        mediaStream = null;
+      }
+    }
+  })();
+
   try {
-    mediaStream = await navigator.mediaDevices.getUserMedia({ video: true });
-    videoElement.value.srcObject = mediaStream;
-    await videoElement.value.play();
-    cameraActive.value = true;
-    console.log('CamFaceCapture: Camera started successfully.'); // Use console.log for client-side
-  } catch (err: any) {
-    console.error('Error accessing camera:', err);
-    emit('error', `Failed to access camera: ${err.message || err}`);
-    cameraActive.value = false;
+    await cameraStartPromise;
+  } finally {
+    cameraStartPromise = null;
   }
 }
 
-/**
- * Stops the camera and releases the media stream.
- */
 function stopCamera() {
   if (mediaStream) {
     mediaStream.getTracks().forEach((track) => track.stop());
@@ -101,60 +115,23 @@ function stopCamera() {
   }
   if (videoElement.value) {
     videoElement.value.srcObject = null;
+    videoElement.value.style.transform = '';
   }
   cameraActive.value = false;
-  console.log('CamFaceCapture: Camera stopped.'); // Use console.log for client-side
+  errorMessage.value = '';
+  console.log('CamFaceCapture: Camera stopped.');
 }
 
-/**
- * Initiates the liveness check flow, prompts the user, then captures the image.
- */
-async function initiateLivenessCapture() {
+async function captureFace() {
+  if (!cameraActive.value) {
+    await startCamera();
+  }
+
   if (!cameraActive.value) {
     emit('error', 'Camera not active.');
     return;
   }
 
-  isLivenessCheckActive.value = true;
-  capturedImage.value = null; // Clear any previous captured image
-  livenessActionSequence.value = []; // Reset sequence for new capture
-  currentLivenessActionIndex.value = 0; // Reset index
-
-  // Generate a random sequence of 2 to 3 unique liveness actions
-  const numActions = Math.floor(Math.random() * 2) + 2; // 2 or 3 actions
-  const shuffledActions = [...livenessActions].sort(() => 0.5 - Math.random());
-  livenessActionSequence.value = shuffledActions.slice(0, numActions);
-
-  console.log(
-    `CamFaceCapture: Initiating liveness check with sequence: ${livenessActionSequence.value.join(
-      ', '
-    )}`
-  );
-
-  for (let i = 0; i < livenessActionSequence.value.length; i++) {
-    currentLivenessActionIndex.value = i;
-    livenessPrompt.value = livenessActionSequence.value[i];
-    console.log(`CamFaceCapture: Liveness prompt: ${livenessPrompt.value}`);
-    await new Promise((resolve) => setTimeout(resolve, 2500)); // Time for user to react to each prompt
-  }
-
-  // Add a final brief pause before capture after the last prompt
-  livenessPrompt.value = 'Capturing...';
-  await new Promise((resolve) => setTimeout(resolve, 1000));
-
-  isLivenessCheckActive.value = false; // Liveness check is now complete
-  livenessPrompt.value = '';
-  currentLivenessActionIndex.value = 0; // Reset index after sequence
-
-  _captureImage(); // Call the internal image capture function
-}
-
-/**
- * Captures a frame from the video feed and converts it to a base64 image.
- */
-function _captureImage() {
-  // Renamed from captureImage to _captureImage and made internal
-  // Renamed to be an internal helper
   if (!videoElement.value || !canvasElement.value || !cameraActive.value) {
     emit('error', 'Camera not active or elements not ready.');
     return;
@@ -162,6 +139,11 @@ function _captureImage() {
 
   const video = videoElement.value;
   const canvas = canvasElement.value;
+  if (!video.videoWidth || !video.videoHeight) {
+    emit('error', 'Camera image is not ready. Please try again.');
+    return;
+  }
+
   const context = canvas.getContext('2d');
 
   if (!context) {
@@ -173,31 +155,51 @@ function _captureImage() {
   canvas.height = video.videoHeight;
   context.drawImage(video, 0, 0, canvas.width, canvas.height);
 
-  capturedImage.value = canvas.toDataURL('image/jpeg');
-  emit('image-captured', capturedImage.value, livenessActionSequence.value.join(';')); // Emit with liveness action
-  console.log('CamFaceCapture: Image captured.'); // Use console.log for client-side
-}
+  const cropRect = buildFaceCropRect(canvas.width, canvas.height);
+  const croppedCanvas = document.createElement('canvas');
+  croppedCanvas.width = cropRect.width;
+  croppedCanvas.height = cropRect.height;
+  const croppedContext = croppedCanvas.getContext('2d');
 
-/**
- * Clears the captured image preview.
- */
-function clearCapturedImage() {
-  capturedImage.value = null;
-}
-
-/**
- * Emits an event to request uploading the captured image.
- */
-function uploadCapturedImage() {
-  if (capturedImage.value) {
-    emit('upload-request', capturedImage.value, livenessActionSequence.value.join(';'));
+  if (!croppedContext) {
+    emit('error', 'Could not crop captured image.');
+    return;
   }
+
+  croppedContext.drawImage(
+    canvas,
+    cropRect.x,
+    cropRect.y,
+    cropRect.width,
+    cropRect.height,
+    0,
+    0,
+    cropRect.width,
+    cropRect.height,
+  );
+
+  const imageData = croppedCanvas.toDataURL('image/jpeg');
+  if (!/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(imageData)) {
+    emit('error', 'Captured image is invalid. Please try again.');
+    return;
+  }
+
+  emit('image-captured', imageData, null);
+  emit('upload-request', imageData, null);
+  console.log('CamFaceCapture: Image captured.');
 }
 
-// Lifecycle hooks
+watch(
+  () => props.isUploading,
+  (isUploading) => {
+    if (!isUploading && !cameraActive.value && videoElement.value) {
+      void startCamera();
+    }
+  }
+);
+
 onMounted(() => {
-  // Optionally start camera automatically on mount
-  // startCamera();
+  void startCamera();
 });
 
 onUnmounted(() => {
@@ -210,25 +212,51 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 20px;
-  padding: 20px;
-  border: 1px solid #ccc;
+  gap: 12px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.capture-button {
+  width: 100%;
+  padding: 12px 16px;
+  border: 0;
   border-radius: 8px;
-  max-width: 600px;
-  margin: 20px auto;
-  background-color: #f9f9f9;
+  background: #0dcaf0;
+  color: #000;
+  cursor: pointer;
+  font-size: 1.1rem;
+  font-weight: 800;
+}
+
+.capture-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.helper-text {
+  color: #9ca3af;
+  font-size: 0.95rem;
+  text-align: center;
+  margin: 0;
+}
+
+.state-pill {
+  color: #0f766e;
+  font-weight: 600;
+}
+
+.error-pill {
+  color: #b91c1c;
+  font-weight: 600;
 }
 
 .video-container {
-  width: 100%;
-  max-width: 480px; /* Adjust as needed */
-  border: 1px solid #ddd;
-  background-color: #000;
-  display: flex;
-  justify-content: center;
-  align-items: center;
+  position: relative;
   overflow: hidden;
-  border-radius: 4px;
+  width: 100%;
+  border-radius: 1rem;
+  background: #000;
 }
 
 .video-container video {
@@ -237,82 +265,13 @@ onUnmounted(() => {
   display: block;
 }
 
-.liveness-overlay {
-  /* Re-added liveness overlay styles */
+.face-guide {
   position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background-color: rgba(0, 0, 0, 0.7);
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-  color: white;
-  font-size: 1.5rem;
-  font-weight: bold;
-  text-align: center;
-  padding: 20px;
-  box-sizing: border-box;
+  inset: 6% 14% 8%;
+  border: 2px solid rgba(255, 255, 255, 0.95);
+  border-radius: 50% 50% 42% 42%;
+  box-shadow: inset 0 0 0 9999px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
 }
 
-.liveness-prompt {
-  /* Re-added liveness prompt styles */
-  margin-bottom: 15px;
-}
-
-.liveness-spinner {
-  /* Re-added liveness spinner styles */
-  border: 4px solid rgba(255, 255, 255, 0.3);
-  border-top: 4px solid #fff;
-  border-radius: 50%;
-  width: 30px;
-  height: 30px;
-  animation: spin 1s linear infinite;
-}
-
-.controls button {
-  padding: 10px 15px;
-  margin: 5px;
-  border: none;
-  border-radius: 5px;
-  background-color: #007bff;
-  color: white;
-  cursor: pointer;
-  font-size: 1rem;
-}
-
-.controls button:disabled {
-  background-color: #cccccc;
-  cursor: not-allowed;
-}
-
-.captured-preview {
-  text-align: center;
-}
-
-.captured-preview img {
-  max-width: 100%;
-  height: auto;
-  border: 1px solid #ddd;
-  margin-top: 10px;
-  border-radius: 4px;
-}
-
-.error-message {
-  /* Removed error message display from component */
-  color: red;
-  font-weight: bold;
-}
-
-@keyframes spin {
-  /* Re-added spin animation */
-  0% {
-    transform: rotate(0deg);
-  }
-  100% {
-    transform: rotate(360deg);
-  }
-}
 </style>

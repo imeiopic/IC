@@ -16,8 +16,8 @@
         class="stake-requirement p-4 border border-zinc-800 bg-zinc-950 rounded mb-4 shadow-glow"
       >
         <p class="extra-tiny text-info mb-2">[INITIALIZATION_STAKE_REQUIRED]</p>
-        <h1 class="display-5 font-black text-white mb-0">5.00 IO$</h1>
-        <p class="extra-tiny text-zinc-600 mt-2">Energy Vector for Self.vue Ignition</p>
+        <h1 class="display-5 font-black text-white mb-0">$10.00 USD</h1>
+        <p class="extra-tiny text-zinc-600 mt-2">Solo grounding fee; no connections</p>
       </div>
 
       <CButton color="info" class="w-100 py-3 font-black italic shadow-info" @click="startIgnition">

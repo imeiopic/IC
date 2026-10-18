@@ -1,7 +1,6 @@
-import { describe, it, expect, vi } from "vitest";
+import { beforeEach, describe, it, expect, vi } from "vitest";
 import { Wallet, getDefaultProvider } from "ethers";
 
-// Mock ethers to intercept the default provider
 vi.mock("ethers", async (importOriginal) => {
   const actual = await importOriginal<typeof import("ethers")>();
   return {
@@ -10,7 +9,17 @@ vi.mock("ethers", async (importOriginal) => {
   };
 });
 
+const createCompatibleWallet = () => {
+  const entropy = new Uint8Array(32);
+  crypto.getRandomValues(entropy);
+  const privateKey = `0x${Array.from(entropy, (value) => value.toString(16).padStart(2, "0")).join("")}`;
+  return new Wallet(privateKey);
+};
+
 describe("ZKP Vault Encryption/Decryption Logic", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
   // Increase timeout to 30 seconds because scrypt encryption is intentionally computationally heavy
   it("should encrypt a wallet, inject metadata, and decrypt it successfully", async () => {
     const password = "secure-iopic-password-123";
@@ -22,7 +31,7 @@ describe("ZKP Vault Encryption/Decryption Logic", () => {
     };
 
     // 1. Generate a random wallet (Simulating a new node identity)
-    const wallet = Wallet.createRandom();
+    const wallet = createCompatibleWallet();
     const originalAddress = wallet.address;
     const originalPrivateKey = wallet.privateKey;
 
@@ -53,7 +62,7 @@ describe("ZKP Vault Encryption/Decryption Logic", () => {
     const incorrectPassword = "wrong-password-456";
 
     // 1. Generate and encrypt a new wallet
-    const wallet = Wallet.createRandom();
+    const wallet = createCompatibleWallet();
     const keystoreJson = await wallet.encrypt(correctPassword);
 
     // 2. Attempt to decrypt with the wrong password and expect it to throw an error

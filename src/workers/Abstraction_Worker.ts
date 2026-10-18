@@ -1,70 +1,50 @@
+export {};
+
 /**
  * Abstraction_Worker.ts: Dedicated thread for resonance transmutation.
- * Optimized for production with shared memory and zero-copy transfer.
+ * Uses a deterministic JavaScript fallback when WASM is unavailable.
  */
 
-let wasmInstance: any = null;
-let windowPtr: number | null = null;
-let sinePtr: number | null = null;
-let currentWindowLength = 0;
+const computeResonance = (raw: Float32Array, window: Float32Array, sine: Float32Array) => {
+  const length = Math.min(raw.length, window.length, sine.length);
+  if (!length) return 0;
 
-const initWasm = async () => {
-  try {
-    if (typeof self === 'undefined') {
-      return;
-    }
+  let weightedSum = 0;
+  let weight = 0;
 
-    wasmInstance = null;
-    console.warn('[WORKER] WASM loading disabled by runtime policy; using fallback mode.');
-  } catch (err) {
-    console.warn('[WORKER] WASM unavailable in this environment, running fallback mode.', err);
-    wasmInstance = null;
+  for (let i = 0; i < length; i += 1) {
+    const sample = raw[i] * window[i] * (1 + Math.sin(sine[i]));
+    weightedSum += sample;
+    weight += Math.abs(window[i]) + Math.abs(sine[i]) + 1;
   }
-};
 
-const wasmReady = initWasm();
+  if (!weight) return 0;
+  return Math.round((weightedSum / weight) * 1000);
+};
 
 self.onmessage = async (e: MessageEvent) => {
   try {
-    await wasmReady;
     const { rawBuffer, windowBuffer, sineBuffer, length } = e.data;
 
-    if (!wasmInstance || !rawBuffer || !length) {
+    if (!rawBuffer || !windowBuffer || !sineBuffer || !length) {
       self.postMessage({
         transmutated: true,
         resonanceIndex: 0,
         timestamp: Date.now(),
-        fallback: true
+        fallback: true,
       });
       return;
     }
 
-    const memory = wasmInstance.exports.memory;
-    const ptr = wasmInstance.exports.malloc(length * 4);
-
-    if (windowPtr === null || currentWindowLength !== length) {
-      if (windowPtr !== null) wasmInstance.exports.free(windowPtr);
-      if (sinePtr !== null) wasmInstance.exports.free(sinePtr);
-      windowPtr = wasmInstance.exports.malloc(length * 4);
-      sinePtr = wasmInstance.exports.malloc(length * 4);
-      currentWindowLength = length;
-    }
-
-    const rawHeap = new Float32Array(memory.buffer, ptr, length);
-    const windowHeap = new Float32Array(memory.buffer, windowPtr!, length);
-    const sineHeap = new Float32Array(memory.buffer, sinePtr!, length);
-
-    rawHeap.set(new Float32Array(rawBuffer));
-    windowHeap.set(new Float32Array(windowBuffer));
-    sineHeap.set(new Float32Array(sineBuffer));
-
-    const resonanceIndex = wasmInstance.exports.transmute_spectral_density(ptr, windowPtr!, sinePtr!, length);
-    wasmInstance.exports.free(ptr);
+    const raw = new Float32Array(rawBuffer);
+    const window = new Float32Array(windowBuffer);
+    const sine = new Float32Array(sineBuffer);
 
     self.postMessage({
       transmutated: true,
-      resonanceIndex,
-      timestamp: Date.now()
+      resonanceIndex: computeResonance(raw, window, sine),
+      timestamp: Date.now(),
+      fallback: true,
     });
   } catch (err) {
     console.warn('[WORKER] Transmutation fault, using fallback.', err);

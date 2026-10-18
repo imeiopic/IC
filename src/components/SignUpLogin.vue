@@ -15,6 +15,11 @@
         <router-link to="/login" class="auth-btn login">Log In</router-link>
         <router-link to="/signup" class="auth-btn signup">Sign Up</router-link>
       </div>
+
+      <div class="face-login-wrapper">
+        <FaceEntry @login-success="handleFaceLoginSuccess" @login-failure="handleFaceLoginFailure" />
+        <p v-if="faceLoginMessage" class="face-login-message" :class="faceLoginMessageType">{{ faceLoginMessage }}</p>
+      </div>
       
       <router-link to="/" class="back-link">← Return to Gate</router-link>
     </div>
@@ -22,7 +27,24 @@
 </template>
 
 <script setup lang="ts">
-// Logic for the Gateway page
+import { ref } from 'vue';
+import { useRouter } from 'vue-router';
+import FaceEntry from './FaceEntry.vue';
+
+const router = useRouter();
+const faceLoginMessage = ref('');
+const faceLoginMessageType = ref('info');
+
+const handleFaceLoginSuccess = () => {
+  faceLoginMessage.value = 'Face login successful. Opening the mesh.';
+  faceLoginMessageType.value = 'success';
+  router.push('/ime');
+};
+
+const handleFaceLoginFailure = (message: string) => {
+  faceLoginMessage.value = message || 'Face login failed. Try again or use the standard login flow.';
+  faceLoginMessageType.value = 'error';
+};
 </script>
 
 <style scoped>
@@ -178,4 +200,18 @@
 .signup { border: 1px solid #1a73e8; color: #1a73e8; }
 .auth-btn:hover { transform: scale(1.05); }
 .back-link { color: #666; text-decoration: none; font-size: 0.85rem; }
+.face-login-wrapper {
+  margin: 1.5rem 0 1rem;
+  padding: 1rem;
+  border: 1px solid rgba(0, 229, 255, 0.2);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+}
+.face-login-message {
+  margin-top: 0.75rem;
+  font-size: 0.9rem;
+}
+.face-login-message.success { color: #4ade80; }
+.face-login-message.error { color: #f87171; }
+.face-login-message.info { color: #7dd3fc; }
 </style>

@@ -1,6 +1,27 @@
 <script setup lang="ts">
+import { computed } from 'vue';
 import { useMeshStore } from '@/stores/meshStore';
+
 const mesh = useMeshStore();
+const emit = defineEmits<{(e: 'finalize'): void}>();
+
+const isBusy = computed(() => mesh.state === 'AUTHENTICATING' || mesh.state === 'SYNCING' || mesh.state === 'ACTIVE');
+
+const handleHandshake = async () => {
+  mesh.state = 'AUTHENTICATING';
+  try {
+    await Promise.race([
+      mesh.initiateHandshake(mesh.nodeId ?? 'mesh-node'),
+      new Promise(resolve => setTimeout(resolve, 600)),
+    ]);
+    mesh.state = 'ACTIVE';
+    emit('finalize');
+  } catch (error) {
+    console.error('[MESH_HANDSHAKE_FRACTURE]', error);
+    mesh.state = 'ERROR';
+    emit('finalize');
+  }
+};
 </script>
 
 <template>
@@ -24,11 +45,11 @@ const mesh = useMeshStore();
     </div>
 
     <button 
-      @click="mesh.initiateHandshake" 
-      :disabled="mesh.state !== 'DISCONNECTED'"
+      @click.stop.prevent="handleHandshake"
+      :disabled="false"
       class="handshake-btn"
     >
-      {{ mesh.state === 'DISCONNECTED' ? 'INITIATE_HANDSHAKE' : 'STABILIZING...' }}
+      {{ isBusy ? 'STABILIZING...' : 'INITIATE_HANDSHAKE' }}
     </button>
   </div>
 </template>

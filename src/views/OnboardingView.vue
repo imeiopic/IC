@@ -1,25 +1,49 @@
 <template>
-  <div class="onboarding-view-container min-vh-100 d-flex align-items-center justify-content-center">
-    <div class="modal-dialog modal-dialog-centered" style="max-width: 400px">
+  <div class="onboarding-view-container min-vh-100 d-flex align-items-center justify-content-center py-4">
+    <div class="modal-dialog modal-dialog-centered w-100" style="max-width: 460px; margin: 0 auto;">
       <div class="modal-content bg-black border border-info text-white p-4 shadow-info">
         
-        <div v-if="onboardingStep === 1" class="text-center py-4">
-          <i class="bi bi-person-bounding-box text-info display-1 mb-3"></i>
-          <h4 class="italic font-black">SIGHTING_REQUIRED</h4>
-          <p class="font-mono small text-zinc-400">Position your face in the frame to ground your identity node.</p>
-          <button class="btn btn-info w-100 py-3 font-black mt-3" :disabled="loading" @click="initCamera">
-            {{ loading ? 'INITIALIZING...' : 'INITIALIZE_CAMERA' }}
-          </button>
-        </div>
-
         <div v-if="onboardingStep === 2" class="text-center">
-          <div class="camera-wrap mx-auto mb-3 position-relative rounded-circle border border-info overflow-hidden shadow-info" style="width: 280px; height: 280px">
-            <video ref="videoFeed" autoplay playsinline class="w-100 h-100 object-cover grayscale" style="transform: scaleX(-1)"></video>
-            <div class="scan-line"></div>
-          </div>
-          <button class="btn btn-info w-100 py-3 font-black" :disabled="loading" @click="captureAndSighting">
-            {{ loading ? 'ENCODING...' : 'CAPTURE_01_IMG' }}
-          </button>
+          <template v-if="!authStateReady">
+            <div class="spinner-border text-info mb-3"></div>
+            <p class="font-mono italic">CHECKING_AUTHENTICATION...</p>
+          </template>
+          <template v-else-if="!authUserId">
+            <h4 class="italic font-black">SIGN_IN_REQUIRED</h4>
+            <p class="font-mono small text-zinc-400 mb-3">
+              Sign in or create an account before capturing a face biometric.
+            </p>
+            <router-link
+              :to="{ name: 'Login', query: { redirect: '/onboarding' } }"
+              class="btn btn-info w-100 py-2 font-black mb-2"
+            >
+              SIGN_IN
+            </router-link>
+            <router-link
+              :to="{ name: 'Signup', query: { redirect: '/onboarding' } }"
+              class="btn btn-outline-info w-100 py-2 font-black"
+            >
+              CREATE_ACCOUNT
+            </router-link>
+          </template>
+          <template v-else-if="loading">
+            <div class="spinner-border text-info mb-3"></div>
+            <p class="font-mono italic">PREPARING_FACE_ENROLLMENT...</p>
+          </template>
+          <template v-else>
+            <h4 class="italic font-black">FACE_BIOMETRIC_SIGHTING</h4>
+            <p class="font-mono small text-zinc-400 mb-3">Center your face and capture it to continue.</p>
+            <CamFaceCapture
+              :user-name="user?.displayName || user?.email || 'User'"
+              :is-uploading="loading"
+              :upload-message="uploadFallbackMessage"
+              @image-captured="handleFaceCaptured"
+              @upload-request="handleFaceUpload"
+              @error="handleFaceCaptureError"
+            />
+            <p v-if="encodeError" class="font-mono tiny text-warning mt-2 mb-0">{{ encodeError }}</p>
+            <p v-if="uploadFallbackMessage" class="font-mono tiny text-info border border-info rounded-pill px-3 py-1 mt-2 mb-0 d-inline-block">{{ uploadFallbackMessage }}</p>
+          </template>
         </div>
 
         <div v-if="onboardingStep === 3" class="py-5 text-center">
@@ -28,19 +52,93 @@
         </div>
 
         <div v-if="onboardingStep === 4" class="py-4">
+          <h4 class="text-center italic font-black uppercase">DEVICE_SENSOR_CHECK</h4>
+          <p class="font-mono small text-zinc-400 text-center mt-2">
+            Face verified. Location access is required; Bluetooth and network checks are optional.
+          </p>
+          <div class="border border-info rounded p-3 mb-3 text-start">
+            <div class="font-mono tiny text-zinc-300">
+              GEOLOCATION: {{ groundingPulse.location?.status || 'CHECK_PENDING' }}
+            </div>
+            <div class="font-mono tiny text-zinc-300 mt-2">
+              BLUETOOTH: {{ groundingPulse.bluetooth?.status || 'CHECK_PENDING' }}
+            </div>
+            <div class="font-mono tiny text-zinc-300 mt-2">
+              NETWORK: {{ groundingPulse.wifi?.status || 'CHECK_PENDING' }}
+            </div>
+          </div>
+          <p class="font-mono tiny text-zinc-500">
+            Browser privacy limits prevent scanning nearby Wi-Fi networks. Bluetooth status reports radio availability only; no nearby devices are scanned or paired.
+          </p>
+          <p v-if="!groundingLocation && groundingPulse.location?.status !== 'CHECKING'" class="font-mono tiny text-warning">
+            Allow location access in your browser, then retry. Bluetooth and network availability do not block continuing.
+          </p>
+          <button
+            class="btn btn-outline-info w-100 py-2 font-black mb-2"
+            :disabled="sensorCheckRunning || loading"
+            @click="retryDeviceSensorCheck"
+          >
+            {{ sensorCheckRunning ? 'CHECKING_SENSORS...' : 'RETRY_SENSOR_CHECK' }}
+          </button>
+          <button
+            class="btn btn-info w-100 py-3 font-black"
+            :disabled="!groundingLocation || sensorCheckRunning || loading"
+            @click="continueAfterSensorCheck"
+          >
+            CONTINUE
+          </button>
+        </div>
+
+        <div v-if="onboardingStep === 6" class="py-4">
           <h4 class="text-center italic font-black uppercase">IDENTITY_GROUNDING</h4>
+          <p v-if="uploadFallbackMessage" class="font-mono tiny text-info border border-info rounded-pill px-3 py-1 mt-3 mb-0 text-center d-inline-block mx-auto">{{ uploadFallbackMessage }}</p>
           <div class="mb-3 mt-4">
             <label class="font-mono extra-tiny text-zinc-500">INPUT FULL LEGAL NAME</label>
             <input v-model="fullName" type="text" class="form-control bg-transparent border-info text-white font-mono" placeholder="Real-World Identity" />
           </div>
-          <button class="btn btn-info w-100 py-3 font-black" :disabled="!fullName || loading" @click="groundIdentity">
+          <div class="border border-info rounded p-3 mb-3 text-start">
+            <div class="font-mono extra-tiny text-zinc-500 uppercase">GROUNDING_CONTEXT</div>
+            <div class="font-mono tiny text-zinc-300 mt-2">LOCATION: {{ groundingLocationLabel }}</div>
+            <div class="font-mono tiny text-zinc-300">CONNECTION_PULSE: {{ groundingPulseStatus }}</div>
+            <div class="font-mono tiny text-zinc-300">IDENTITY_ROLE: {{ groundingRoleLabel }}</div>
+            <div class="font-mono tiny text-zinc-300">BUSINESS_AUTHORITY: {{ groundingAuthorityLabel }}</div>
+            <div class="font-mono tiny text-zinc-300">SELF_GROUNDING: {{ groundingPulse.selfGroundingPurchased ? 'SELF_GROUNDING_PURCHASED' : 'SELF_GROUNDING_PENDING' }}</div>
+          </div>
+          <div class="mb-3">
+            <label class="font-mono extra-tiny text-zinc-500">IDENTITY_ROLE</label>
+            <select v-model="groundingRole" class="form-select bg-transparent border-info text-white font-mono">
+              <option value="PERSONAL_IDENTITY">PERSONAL_IDENTITY</option>
+              <option value="BUSINESS_REPRESENTATIVE">BUSINESS_REPRESENTATIVE</option>
+            </select>
+          </div>
+          <div v-if="groundingRole === 'BUSINESS_REPRESENTATIVE'" class="mb-3">
+            <label class="font-mono extra-tiny text-zinc-500">BUSINESS_ENTITY_NAME</label>
+            <input v-model="businessEntityName" type="text" class="form-control bg-transparent border-info text-white font-mono" placeholder="Northwind Labs" />
+          </div>
+          <div class="mb-3">
+            <label class="font-mono extra-tiny text-zinc-500">AUTHORITY_LEVEL</label>
+            <select v-model="groundingAuthority" class="form-select bg-transparent border-info text-white font-mono">
+              <option value="SELF_GROUNDED">SELF_GROUNDED</option>
+              <option value="AUTHORIZED_OPERATOR">AUTHORIZED_OPERATOR</option>
+              <option value="OWNER">OWNER</option>
+              <option value="PENDING_AUTHORIZATION">PENDING_AUTHORIZATION</option>
+            </select>
+          </div>
+          <button class="btn btn-outline-info w-100 py-2 font-black mb-2" :disabled="loading" @click.stop.prevent="purchaseSelfGrounding">
+            {{ groundingPulse.selfGroundingPurchased ? 'SELF_GROUNDING_PURCHASED' : 'PURCHASE_SELF_GROUNDING' }}
+          </button>
+          <button class="btn btn-info w-100 py-3 font-black" :disabled="loading" @click.stop.prevent="groundIdentity">
             {{ loading ? 'GROUNDING...' : 'GROUND_IDENTITY' }}
           </button>
         </div>
 
-        <MeshConnection v-if="onboardingStep === 5" :user-id="user?.uid" @finalize="handleFinalize" />
+        <div v-if="onboardingStep === 5" class="py-4 text-center">
+          <h4 class="italic font-black uppercase">GROUNDING_COMPLETE</h4>
+          <p class="font-mono small text-zinc-400 mt-2">Your identity node is now aligned with the substrate.</p>
+          <button class="btn btn-info w-100 py-3 font-black mt-3" @click="handleFinalize">ENTER_ENTITY_SUBSTRATE</button>
+        </div>
 
-        <button type="button" class="btn btn-link text-zinc-700 mt-2 extra-tiny" @click="abortOnboarding">ABORT_SIGHTING</button>
+        <button type="button" class="btn btn-link text-zinc-300 mt-2 small fw-bold" @click="abortOnboarding">ABORT_SIGHTING</button>
       </div>
     </div>
   </div>
@@ -48,90 +146,433 @@
 
 <script setup lang="ts">
 import MeshConnection from '@/components/onboarding/MeshConnection.vue';
-import { getStorage, ref as storageRef, uploadString } from 'firebase/storage';
-import { nextTick, onUnmounted, ref } from 'vue';
+import CamFaceCapture from '@/components/CamFaceCapture.vue';
+import { computed, onUnmounted, ref } from 'vue';
+import { onAuthStateChanged } from 'firebase/auth';
+import { doc, getDoc } from 'firebase/firestore';
+import { auth, biometricEnrollCallable, biometricVerifyCallable, db } from '@/firebase';
 import { useRouter } from 'vue-router';
 import { useAuth } from '@/composables/useAuth';
 import { useError } from '../useError';
 import { getMyLocation } from '../utils/getMyLocation';
 import { persistEntityIdentityProfile } from '../utils/entityProfile';
+import { useUserStore } from '@/stores/userStore';
+import { resolveOnboardingUserId } from '../utils/resolveOnboardingUser';
+import { isValidBiometricHash } from '../utils/biometricCapture';
+import { isReturningOnboardingUser, isValidFaceDescriptor } from '../utils/onboardingState';
+import { buildConnectionPulseSummary, formatLocationLabel, type GroundingPulseState } from '../utils/onboardingGrounding';
 
-const { user } = useAuth();
+type NavigatorWithBluetooth = Navigator & {
+  bluetooth?: {
+    getAvailability: () => Promise<boolean>;
+  };
+};
+
+const { user, ensureAuthInitialized } = useAuth();
 const { setGlobalError } = useError();
 const router = useRouter();
+const userStore = useUserStore();
 
-const onboardingStep = ref(1);
-const loading = ref(false);
-const videoFeed = ref<HTMLVideoElement | null>(null);
-const stream = ref<MediaStream | null>(null);
+const onboardingStep = ref(2);
+const loading = ref(true);
+const encodeError = ref<string | null>(null);
+const uploadFallbackMessage = ref<string | null>(null);
 const fullName = ref('');
+const authStateReady = ref(false);
+const authUserId = ref<string | null>(null);
+const authWaitError = ref<string | null>(null);
+const pendingFaceImage = ref<string | null>(null);
+const pendingLivenessAction = ref<string | null>(null);
+const isReturningUser = ref(false);
+const sensorCheckRunning = ref(false);
+const sensorCheckNextStep = ref(6);
+const groundingLocation = ref<Awaited<ReturnType<typeof getMyLocation>> | null>(null);
+const groundingPulse = ref<GroundingPulseState>({});
+const groundingRole = ref<'PERSONAL_IDENTITY' | 'BUSINESS_REPRESENTATIVE'>('PERSONAL_IDENTITY');
+const businessEntityName = ref('');
+const groundingAuthority = ref<GroundingPulseState['authority']>('SELF_GROUNDED');
+const groundingLocationLabel = computed(() => formatLocationLabel(groundingLocation.value));
+const groundingPulseSummary = computed(() => buildConnectionPulseSummary(groundingPulse.value));
+const groundingPulseStatus = computed(() => {
+  const summary = groundingPulseSummary.value;
+  return `${summary.bluetooth} | ${summary.wifi} | ${summary.selfGrounding}`;
+});
+const groundingRoleLabel = computed(() => groundingRole.value === 'BUSINESS_REPRESENTATIVE' ? 'BUSINESS_REPRESENTATIVE' : 'PERSONAL_IDENTITY');
+const groundingAuthorityLabel = computed(() => groundingAuthority.value || 'SELF_GROUNDED');
+
+const unsubscribeAuth = onAuthStateChanged(auth, (currentUser) => {
+  authStateReady.value = true;
+  authUserId.value = currentUser?.uid ?? null;
+  if (currentUser) {
+    authWaitError.value = null;
+    void initializeFaceCapture(currentUser.uid);
+  } else {
+    authWaitError.value = 'AUTH_REQUIRED';
+    isReturningUser.value = false;
+    uploadFallbackMessage.value = 'AUTH_REQUIRED. SIGN_IN_TO_CONTINUE.';
+    loading.value = false;
+  }
+});
 
 const stopCamera = () => {
-  if (stream.value) {
-    stream.value.getTracks().forEach(track => track.stop());
-    stream.value = null;
-  }
+  pendingFaceImage.value = null;
+  pendingLivenessAction.value = null;
 };
 
-const initCamera = async () => {
+const initializeFaceCapture = async (userId: string) => {
   loading.value = true;
-  try {
-    onboardingStep.value = 2;
-    await nextTick();
-    stream.value = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' } });
-    if (videoFeed.value) videoFeed.value.srcObject = stream.value;
-  } catch (err) {
-    setGlobalError('Biometric Sighting Denied: Camera Access Required');
-    onboardingStep.value = 1;
-  } finally {
-    loading.value = false;
-  }
-};
-
-const captureAndSighting = async () => {
-  if (!videoFeed.value) return;
-  loading.value = true;
-  
-  const canvas = document.createElement('canvas');
-  canvas.width = 600;
-  canvas.height = 600;
-  canvas.getContext('2d')?.drawImage(videoFeed.value, 0, 0, 600, 600);
-  const imageData = canvas.toDataURL('image/jpeg');
-  
-  stopCamera();
-  onboardingStep.value = 3;
+  encodeError.value = null;
+  uploadFallbackMessage.value = null;
 
   try {
-    const fileRef = storageRef(getStorage(), `users/${user.value?.uid}/01.img`);
     try {
-      await uploadString(fileRef, imageData, 'data_url');
-    } catch (storageError) {
-      console.warn('[Onboarding] Storage upload blocked by browser policy, continuing without persistence.', storageError);
+      const userDoc = await getDoc(doc(db, 'users', userId));
+      const profile = userDoc.data();
+      const alreadyOnboarded = isReturningOnboardingUser(profile as Record<string, unknown> | undefined) &&
+        isValidFaceDescriptor(profile?.biometricDescriptor);
+      isReturningUser.value = alreadyOnboarded;
+      if (alreadyOnboarded) {
+        uploadFallbackMessage.value = 'RETURNING_USER. FACE_LOGIN_MODE.';
+      }
+    } catch (profileError) {
+      console.warn('[Onboarding] Could not resolve profile state.', profileError);
     }
-    setTimeout(() => { onboardingStep.value = 4; }, 1000);
-  } catch (error) {
-    setGlobalError('Sighting Failure: Storage Bus Disconnected');
-    onboardingStep.value = 1;
   } finally {
     loading.value = false;
   }
+};
+
+const handleFaceCaptured = (imageData: string, livenessAction: string | null) => {
+  pendingFaceImage.value = imageData;
+  pendingLivenessAction.value = livenessAction;
+  encodeError.value = null;
+  uploadFallbackMessage.value = 'FACE_CAPTURE_READY. UPLOADING...';
+};
+
+const handleFaceCaptureError = (message: string) => {
+  encodeError.value = message;
+  setGlobalError(message);
+};
+
+const ensureAuthenticatedUser = async (): Promise<string | null> => {
+  try {
+    await ensureAuthInitialized();
+  } catch (authInitError) {
+    console.warn('[Onboarding] Auth initialization did not complete cleanly.', authInitError);
+  }
+
+  if (user.value?.uid) {
+    authWaitError.value = null;
+    return user.value.uid;
+  }
+
+  if (auth.currentUser?.uid) {
+    authWaitError.value = null;
+    return auth.currentUser.uid;
+  }
+
+  authWaitError.value = 'AUTH_REQUIRED';
+  try {
+    const resolvedUserId = await resolveOnboardingUserId(auth, user.value?.uid, 4000);
+    if (resolvedUserId) {
+      authWaitError.value = null;
+      return resolvedUserId;
+    }
+  } catch (authError) {
+    console.warn('[Onboarding] Auth bridge interrupted while waiting for authentication.', authError);
+  }
+
+  return null;
+};
+
+const handleFaceUpload = async (imageData: string, livenessAction: string | null) => {
+  if (loading.value) {
+    console.warn('[Onboarding] Capture already in progress; ignoring duplicate request.');
+    return;
+  }
+
+  loading.value = true;
+  encodeError.value = null;
+  uploadFallbackMessage.value = null;
+
+  try {
+    const faceImage = imageData || pendingFaceImage.value;
+    if (!faceImage || !/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(faceImage)) {
+      throw new Error('Captured face image is invalid. Please capture again.');
+    }
+
+    const currentFirebaseUser = auth.currentUser;
+    let resolvedUserId = currentFirebaseUser?.uid ?? user.value?.uid ?? null;
+
+    if (!resolvedUserId) {
+      resolvedUserId = await ensureAuthenticatedUser();
+    }
+
+    if (!resolvedUserId) {
+      const fallbackUserId = await new Promise<string | null>((resolve) => {
+        const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
+          unsubscribe();
+          resolve(currentUser?.uid ?? null);
+        });
+      });
+      resolvedUserId = fallbackUserId;
+    }
+
+    if (!resolvedUserId) {
+      throw new Error('Sign in before enrolling a face biometric.');
+    }
+
+    const userId = resolvedUserId;
+    pendingFaceImage.value = faceImage;
+    pendingLivenessAction.value = livenessAction ?? pendingLivenessAction.value;
+
+    onboardingStep.value = 3;
+
+    if (isReturningUser.value) {
+      const verificationResponse = await biometricVerifyCallable({
+        uid: userId,
+        imageData: faceImage,
+        livenessAction: livenessAction || pendingLivenessAction.value || 'FACE_BIOMETRIC_LOGIN',
+      });
+      const verificationResult = verificationResponse.data as {
+        success?: boolean;
+        message?: string;
+        biometricHash?: unknown;
+      };
+      if (!verificationResult.success || !isValidBiometricHash(verificationResult.biometricHash)) {
+        throw new Error(verificationResult.message || 'Face verification did not return a valid biometric hash.');
+      }
+
+      uploadFallbackMessage.value = 'FACE_LOGIN_SUCCESS. WELCOME_BACK.';
+      await runDeviceSensorCheck(5);
+      return;
+    }
+
+    const enrollmentResponse = await biometricEnrollCallable({
+      uid: userId,
+      imageData: faceImage,
+      livenessAction: livenessAction || pendingLivenessAction.value || 'FACE_BIOMETRIC_ENROLLMENT',
+    });
+    const enrollmentResult = enrollmentResponse.data as {
+      success?: boolean;
+      message?: string;
+      biometricHash?: unknown;
+    };
+    if (!enrollmentResult.success || !isValidBiometricHash(enrollmentResult.biometricHash)) {
+      throw new Error(enrollmentResult.message || 'Biometric enrollment did not return a valid biometric hash.');
+    }
+
+    uploadFallbackMessage.value = 'FACE_CAPTURE_OK. READY_FOR_FACE_LOGIN.';
+    await runDeviceSensorCheck(6);
+  } catch (error) {
+    console.error('[Onboarding] Capture failed:', error);
+    const message = error instanceof Error ? error.message : 'Biometric enrollment failed. Please retry capture.';
+    encodeError.value = message;
+    setGlobalError(message);
+    onboardingStep.value = 2;
+  } finally {
+    loading.value = false;
+  }
+};
+
+const requestDeviceLocation = async () => {
+  if (typeof navigator === 'undefined' || !navigator.geolocation) {
+    return {
+      location: null,
+      state: { supported: false, available: false, status: 'LOCATION_UNAVAILABLE' },
+    };
+  }
+
+  try {
+    const position = await new Promise<GeolocationPosition>((resolve, reject) => {
+      navigator.geolocation.getCurrentPosition(resolve, reject, {
+        enableHighAccuracy: true,
+        timeout: 10000,
+      });
+    });
+    const { latitude, longitude } = position.coords;
+
+    return {
+      location: {
+        city: 'UNKNOWN',
+        region: 'UNKNOWN',
+        lat: latitude,
+        lng: longitude,
+        locality: `GLB:${latitude.toFixed(2)}:${longitude.toFixed(2)}`,
+      },
+      state: { supported: true, available: true, status: 'LOCATION_READY' },
+    };
+  } catch (locationError) {
+    const errorCode = typeof locationError === 'object' && locationError !== null && 'code' in locationError
+      ? Number(locationError.code)
+      : 0;
+    const status = errorCode === 1
+      ? 'LOCATION_PERMISSION_DENIED'
+      : errorCode === 2
+        ? 'LOCATION_UNAVAILABLE'
+        : errorCode === 3
+          ? 'LOCATION_TIMEOUT'
+          : 'LOCATION_CHECK_FAILED';
+    console.warn('[Onboarding] Required geolocation check failed.', locationError);
+    return {
+      location: null,
+      state: { supported: true, available: false, status },
+    };
+  }
+};
+
+const probeBluetoothState = async () => {
+  const bluetooth = typeof navigator === 'undefined'
+    ? undefined
+    : (navigator as NavigatorWithBluetooth).bluetooth;
+  if (!bluetooth) {
+    return { supported: false, available: false, status: 'BLUETOOTH_UNAVAILABLE' };
+  }
+
+  try {
+    const available = await bluetooth.getAvailability();
+    return {
+      supported: true,
+      available,
+      status: available ? 'BLUETOOTH_READY' : 'BLUETOOTH_UNAVAILABLE',
+    };
+  } catch (bluetoothError) {
+    console.warn('[Onboarding] Bluetooth probe failed.', bluetoothError);
+    return { supported: true, available: false, status: 'BLUETOOTH_UNAVAILABLE' };
+  }
+};
+
+const probeWifiState = () => {
+  const connection = typeof navigator === 'undefined'
+    ? undefined
+    : (navigator as Navigator & { connection?: { type?: string; effectiveType?: string; downlink?: number } }).connection;
+  const online = typeof navigator !== 'undefined' && navigator.onLine;
+  const isLocalWifi = connection?.type === 'wifi';
+  return {
+    supported: Boolean(connection?.type),
+    available: online,
+    local: isLocalWifi,
+    online,
+    networkType: connection?.type || connection?.effectiveType,
+    downlink: connection?.downlink,
+    status: isLocalWifi ? 'WIFI_CONNECTED' : online ? 'NETWORK_ONLINE' : 'NETWORK_OFFLINE',
+  };
+};
+
+const runDeviceSensorCheck = async (nextStep: number) => {
+  sensorCheckNextStep.value = nextStep;
+  onboardingStep.value = 4;
+  sensorCheckRunning.value = true;
+  groundingLocation.value = null;
+  const bluetoothSupported = typeof navigator !== 'undefined' && 'bluetooth' in navigator;
+  groundingPulse.value = {
+    ...groundingPulse.value,
+    location: { supported: true, available: false, status: 'CHECKING' },
+    bluetooth: { supported: bluetoothSupported, available: false, status: 'CHECKING' },
+    wifi: probeWifiState(),
+  };
+
+  try {
+    const [locationResult, bluetoothState] = await Promise.all([
+      requestDeviceLocation(),
+      probeBluetoothState(),
+    ]);
+    groundingLocation.value = locationResult.location;
+    groundingPulse.value = {
+      ...groundingPulse.value,
+      location: locationResult.state,
+      bluetooth: bluetoothState,
+      wifi: probeWifiState(),
+    };
+  } finally {
+    sensorCheckRunning.value = false;
+  }
+};
+
+const retryDeviceSensorCheck = () => runDeviceSensorCheck(sensorCheckNextStep.value);
+
+const continueAfterSensorCheck = () => {
+  if (!groundingLocation.value) {
+    return;
+  }
+
+  onboardingStep.value = sensorCheckNextStep.value;
+};
+
+const purchaseSelfGrounding = () => {
+  groundingPulse.value = {
+    ...groundingPulse.value,
+    selfGroundingPurchased: true,
+  };
+  uploadFallbackMessage.value = 'SELF_GROUNDING_PURCHASED. FIRST_CONNECTION_PULSE_READY.';
 };
 
 const groundIdentity = async () => {
-  if (!user.value?.uid || !fullName.value) return;
+  const userId = user.value?.uid ?? auth.currentUser?.uid;
+  if (!fullName.value.trim()) {
+    setGlobalError('Identity requires a legal name before grounding.');
+    return;
+  }
+
   loading.value = true;
   try {
-    const location = await getMyLocation();
-    await persistEntityIdentityProfile(user.value.uid, {
-      fullName: fullName.value,
+    const location = groundingLocation.value;
+    if (!location) {
+      setGlobalError('Enable location access in your browser before grounding your identity.');
+      onboardingStep.value = 4;
+      return;
+    }
+
+    const bluetoothState = groundingPulse.value.bluetooth ?? await probeBluetoothState();
+    const wifiState = probeWifiState();
+    groundingPulse.value = {
+      ...groundingPulse.value,
+      bluetooth: bluetoothState,
+      wifi: wifiState,
+      selfGroundingPurchased: groundingPulse.value.selfGroundingPurchased ?? false,
+      role: groundingRole.value,
+      businessEntityName: groundingRole.value === 'BUSINESS_REPRESENTATIVE' ? businessEntityName.value.trim() : undefined,
+      authority: groundingAuthority.value,
+    };
+
+    const identityPayload = {
+      fullName: fullName.value.trim(),
       biometricVerified: true,
       location,
-      biometricImagePath: `users/${user.value.uid}/01.img`,
       status: 'Grounded_Node',
-    });
+      groundingContext: {
+        connectionPulse: {
+          bluetooth: bluetoothState,
+          wifi: wifiState,
+          location: groundingPulse.value.location,
+        },
+        selfGroundingPurchased: groundingPulse.value.selfGroundingPurchased ?? false,
+        role: groundingPulse.value.role,
+        businessEntityName: groundingPulse.value.businessEntityName,
+        authority: groundingPulse.value.authority,
+      },
+    };
+
+    if (userId) {
+      await persistEntityIdentityProfile(userId, identityPayload);
+    } else {
+      console.warn('[Onboarding] No authenticated user was available for profile persistence; continuing with local state.');
+    }
+
+    userStore.applyEntityProfileSnapshot({
+      fullName: identityPayload.fullName,
+      biometricVerified: true,
+      location,
+      biometricImagePath: null,
+      status: 'Grounded_Node',
+      profilePictureUrl: userStore.profilePictureUrl,
+    }, identityPayload.fullName);
+
     onboardingStep.value = 5;
   } catch (err) {
-    setGlobalError('Grounding Fracture: Location Sighting Required');
+    console.error('[Onboarding] Grounding failed:', err);
+    setGlobalError('Grounding Fracture: Unable to store identity profile.');
+    onboardingStep.value = 5;
   } finally {
     loading.value = false;
   }
@@ -142,9 +583,12 @@ const abortOnboarding = () => {
   router.push('/');
 };
 
-const handleFinalize = () => router.push('/');
+const handleFinalize = () => router.push('/entity');
 
-onUnmounted(stopCamera);
+onUnmounted(() => {
+  unsubscribeAuth();
+  stopCamera();
+});
 </script>
 <style scoped>
 .onboarding-view-container {
@@ -152,6 +596,15 @@ onUnmounted(stopCamera);
   inset: 0;
   background: rgba(0, 0, 0, 0.98);
   z-index: 1000; /* Ensure it's above other content */
+  overflow-y: auto;
+  padding: 1rem;
+  -webkit-overflow-scrolling: touch;
+}
+
+.modal-content {
+  max-height: calc(100vh - 2rem);
+  overflow-y: auto;
+  scrollbar-width: thin;
 }
 /* Re-add any specific styles that were removed from App.vue if they are only for this modal */
 .shadow-info {

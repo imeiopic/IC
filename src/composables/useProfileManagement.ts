@@ -1,20 +1,40 @@
 // src/composables/useProfileManagement.ts
-// Basic scaffold for useProfileManagement composable
 import { ref } from 'vue';
+import { auth, db } from '@/firebase';
+import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
 
 export function useProfileManagement() {
-  // Example state
-  const profile = ref(null);
+  const profile = ref<Record<string, unknown> | null>(null);
 
-  // Example methods
-  function fetchProfile() {
-    // TODO: Implement profile fetching logic
-    profile.value = { name: 'Test User', id: 1 };
+  async function fetchProfile() {
+    const user = auth.currentUser;
+    if (!user) {
+      profile.value = null;
+      return null;
+    }
+
+    const profileRef = doc(db, 'users', user.uid, 'profile', 'main');
+    const snapshot = await getDoc(profileRef);
+    const nextProfile = snapshot.exists() ? snapshot.data() : null;
+    profile.value = nextProfile;
+    return nextProfile;
   }
 
-  function updateProfile(newProfile: any) {
-    // TODO: Implement profile update logic
-    profile.value = newProfile;
+  async function updateProfile(newProfile: Record<string, unknown>) {
+    const user = auth.currentUser;
+    if (!user) {
+      return null;
+    }
+
+    const profileRef = doc(db, 'users', user.uid, 'profile', 'main');
+    const payload = {
+      ...newProfile,
+      updatedAt: serverTimestamp(),
+    };
+
+    await setDoc(profileRef, payload, { merge: true });
+    profile.value = payload;
+    return payload;
   }
 
   return {

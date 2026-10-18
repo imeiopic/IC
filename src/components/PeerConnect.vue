@@ -91,7 +91,7 @@
 <script setup lang="ts">
 import { ref, onMounted, computed } from 'vue';
 import QrcodeVue from 'qrcode.vue';
-import { useAuth } from '@composables/useAuth';
+import { useAuth } from '@/composables/useAuth';
 import { useRouter } from 'vue-router';
 
 const router = useRouter();
@@ -135,8 +135,23 @@ const shareQRC = async () => {
  * Actual implementation would involve converting the SVG to a downloadable image format.
  */
 const downloadQRC = () => {
-  console.log('LOGIC: Packaging QRC image for export...');
-  // TODO: Implement SVG to image conversion and download logic here
+  const svgElement = document.querySelector('.qrc-container svg');
+  if (!svgElement) {
+    alert('QR_CODE_EXPORT_UNAVAILABLE');
+    return;
+  }
+
+  const serializer = new XMLSerializer();
+  const source = serializer.serializeToString(svgElement);
+  const blob = new Blob([source], { type: 'image/svg+xml;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'iopic-peer-qr.svg';
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
 };
 
 onMounted(() => {

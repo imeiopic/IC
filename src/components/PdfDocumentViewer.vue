@@ -49,7 +49,10 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
+import { GlobalWorkerOptions } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import VuePdfEmbed from 'vue-pdf-embed';
+
+GlobalWorkerOptions.workerSrc = '/pdfjs/pdf.worker.min.mjs';
 
 export type PdfDocumentItem = string | { name: string; label?: string; path?: string };
 
@@ -71,11 +74,33 @@ const currentPage = ref(props.initialPage);
 const totalPages = ref(1);
 const zoom = ref(1);
 
+function normalizeDocumentPath(rawPath = '', fallbackName = '') {
+  const candidate = rawPath || fallbackName || '';
+  if (!candidate) {
+    return '';
+  }
+
+  try {
+    const withoutLeadingSlash = candidate.replace(/^\/+/, '');
+    const decoded = decodeURI(withoutLeadingSlash);
+    return `/${decoded
+      .split('/')
+      .map((segment) => encodeURIComponent(segment))
+      .join('/')}`;
+  } catch {
+    return `/${candidate
+      .replace(/^\/+/, '')
+      .split('/')
+      .map((segment) => encodeURIComponent(segment))
+      .join('/')}`;
+  }
+}
+
 const documentsList = computed(() =>
   props.documents.map((documentItem, index) => {
     if (typeof documentItem === 'string') {
       const name = documentItem.replace(/^\/+/, '');
-      const path = encodeURI(`${props.basePath.replace(/\/$/, '')}/${name}`);
+      const path = normalizeDocumentPath(`${props.basePath.replace(/\/$/, '')}/${name}`, name);
       return {
         key: `${name}-${index}`,
         label: name.split('/').pop() || name,
@@ -85,7 +110,7 @@ const documentsList = computed(() =>
     }
 
     const name = documentItem.name.replace(/^\/+/, '');
-    const path = encodeURI(documentItem.path || `${props.basePath.replace(/\/$/, '')}/${name}`);
+    const path = normalizeDocumentPath(documentItem.path || `${props.basePath.replace(/\/$/, '')}/${name}`, name);
     return {
       key: `${name}-${index}`,
       label: documentItem.label || name.split('/').pop() || name,

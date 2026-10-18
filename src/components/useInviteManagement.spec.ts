@@ -1,28 +1,38 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { useInviteManagement } from "./useInviteManagement";
 import { addDoc, collection, query, where, getDocs, onSnapshot } from "firebase/firestore";
-import { auth, db } from "@/firebase";
+import { auth, db } from "../firebase";
 
-// 1. Mock Firebase Firestore using the centralized mock file
+const mockOnSnapshotCallback = vi.hoisted(() => vi.fn());
+const mockOnSnapshotUnsubscribe = vi.hoisted(() => vi.fn());
+const createMockQuerySnapshot = (data: Array<{ id: string; data: Record<string, unknown> }> = []) => ({
+  docs: (data ?? []).map((entry) => ({ id: entry.id, data: () => entry.data })),
+});
+
+const resetFirestoreMocks = vi.hoisted(() => () => {
+  vi.clearAllMocks();
+});
+
 vi.mock("firebase/firestore", async (importOriginal) => {
   const actual = await importOriginal<typeof import("firebase/firestore")>();
-  const firestoreMocks = await import("../__mocks__/firebase/firestore");
   return {
-    ...actual, // Keep actual types for non-mocked exports if any
-    ...firestoreMocks, // Override with our mocks
+    ...actual,
+    addDoc: vi.fn().mockResolvedValue({ id: "mock-doc-id" }),
+    collection: vi.fn(),
+    query: vi.fn(),
+    where: vi.fn(),
+    getDocs: vi.fn(),
+    onSnapshot: vi.fn((_query: unknown, callback: (snapshot: unknown) => void) => {
+      mockOnSnapshotCallback.mockImplementation(callback);
+      return mockOnSnapshotUnsubscribe;
+    }),
   };
 });
 
-// 2. Mock the Firebase consolidated module
 vi.mock("../firebase", () => ({
   auth: { currentUser: null },
   db: {},
 }));
-
-// 3. Import specific mocks from our mock file for direct control
-import {
-  resetFirestoreMocks, createMockQuerySnapshot, mockOnSnapshotCallback, mockOnSnapshotUnsubscribe,
-} from '../__mocks__/firebase/firestore';
 
 describe("useInviteManagement.ts Composable", () => {
   beforeEach(() => {
@@ -112,7 +122,7 @@ describe("useInviteManagement.ts Composable", () => {
 
     // Verify the fallback inviterUid was used
     expect(addDoc).toHaveBeenCalledWith(
-      undefined,
+      expect.anything(),
       expect.objectContaining({
         inviterUid: "anonymous",
       }),

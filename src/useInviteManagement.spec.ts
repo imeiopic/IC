@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { useInviteManagement } from './useInviteManagement';
-import { addDoc, collection, query, where, getDocs } from 'firebase/firestore';
+import { addDoc, collection, query, where, getDocs, limit } from 'firebase/firestore';
 import { getAuth } from 'firebase/auth';
+import { db } from '@/firebase';
 
 // Mock Firebase Auth Substrate
 vi.mock('firebase/auth', () => ({
@@ -9,18 +10,27 @@ vi.mock('firebase/auth', () => ({
 }));
 
 // Mock Firebase Firestore Logic
-vi.mock('firebase/firestore', () => ({
-  collection: vi.fn(),
-  addDoc: vi.fn(),
-  query: vi.fn(),
-  where: vi.fn(),
-  getDocs: vi.fn(),
-  limit: vi.fn()
-}));
+vi.mock('firebase/firestore', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('firebase/firestore')>();
+  return {
+    ...actual,
+    collection: vi.fn(),
+    addDoc: vi.fn(),
+    query: vi.fn(),
+    where: vi.fn(),
+    getDocs: vi.fn(),
+    limit: vi.fn(),
+    doc: vi.fn(),
+    deleteDoc: vi.fn(),
+    updateDoc: vi.fn(),
+    getFirestore: vi.fn(() => ({})),
+  };
+});
 
 // Mock Firebase Config to prevent actual init
-vi.mock('../firebase-config', () => ({
-  db: {}
+vi.mock('@/firebase', () => ({
+  db: {},
+  app: {},
 }));
 
 describe('useInviteManagement', () => {
@@ -28,6 +38,10 @@ describe('useInviteManagement', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    (collection as any).mockReturnValue({ id: 'invitees-collection' });
+    (query as any).mockReturnValue({ id: 'invitees-query' });
+    (where as any).mockReturnValue({ id: 'invitees-where' });
+    (limit as any).mockReturnValue({ id: 'invitees-limit' });
   });
 
   it('should initialize with default empty state substrate', () => {
@@ -98,7 +112,8 @@ describe('useInviteManagement', () => {
     await promise;
 
     expect(getDocs).toHaveBeenCalled();
-    expect(addDoc).toHaveBeenCalledWith(undefined, {
+    expect(collection).toHaveBeenCalledWith(db, 'invitees');
+    expect(addDoc).toHaveBeenCalledWith(expect.anything(), {
       name: 'Vector Alpha',
       level: 'Vector',
       status: 'Pending',

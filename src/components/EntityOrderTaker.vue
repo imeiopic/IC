@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { callFirebaseFunction } from '@/api';
-import { useAuth } from '@composables/useAuth';
+import { useAuth } from '@/composables/useAuth';
 import { CSpinner } from '@coreui/vue';
 import { loadStripe } from '@stripe/stripe-js';
 import { ref } from 'vue';

@@ -39,7 +39,7 @@
 </template>
 
 <script setup lang="ts">
-import { useMeshStore } from '@stores/meshStore';
+import { useMeshStore } from '../../stores/meshStore';
 import { useRouter } from 'vue-router';
 import { ref, onMounted } from 'vue';
 

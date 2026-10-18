@@ -1,7 +1,7 @@
 <template>
   <iframe
     class="playlist-iframe"
-    src="https://youtube.com/playlist?list=PLc-cR482-_52HkWv4cklVMpFPesBhE0Vz&si=UXwsWkET2aXhDHtv"
+    src="https://www.youtube.com./watch?v=iOs9Osz3UFQ&list=PLc-cR482-_52HkWv4cklVMpFPesBhE0Vz"
     frameborder="0"
     allowfullscreen
   ></iframe>

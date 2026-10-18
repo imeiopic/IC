@@ -16,6 +16,9 @@ interface UserState {
   entityProfileLocation: { city: string; region: string; lat: number; lng: number; locality: string } | null;
   entityProfileImagePath: string | null;
   entityProfileStatus: string | null;
+  profilePictureUrl: string | null;
+  anchorTier: string | null;
+  nodeMultiplier: number;
 }
 
 export const useUserStore = defineStore('user', {
@@ -31,6 +34,9 @@ export const useUserStore = defineStore('user', {
     entityProfileLocation: null,
     entityProfileImagePath: null,
     entityProfileStatus: null,
+    profilePictureUrl: null,
+    anchorTier: null,
+    nodeMultiplier: 1,
   }),
 
   actions: {
@@ -56,6 +62,9 @@ export const useUserStore = defineStore('user', {
             this.entityProfileLocation = null;
             this.entityProfileImagePath = null;
             this.entityProfileStatus = null;
+            this.profilePictureUrl = null;
+            this.anchorTier = null;
+            this.nodeMultiplier = 1;
             meshStore.setEntity(null);
           }
           resolve();
@@ -71,26 +80,40 @@ export const useUserStore = defineStore('user', {
           const data = doc.data();
           this.userEquity = data.iowb?.balance || 0;
           this.userRole = data.role || 'user';
+          this.anchorTier = data.anchorTier ?? data.stripe?.product?.tier ?? null;
+          this.nodeMultiplier = data.nodeMultiplier ?? data.iowb?.multiplier ?? 1;
+          this.profilePictureUrl = data.profilePictureUrl ?? null;
         }
       });
+    },
+
+    applyEntityProfileSnapshot(data: Record<string, any> | null, fallbackName?: string | null) {
+      if (!data) {
+        this.userDisplayName = fallbackName ?? this.currentUser?.displayName ?? null;
+        this.isGrounded = false;
+        this.entityProfileLocation = null;
+        this.entityProfileImagePath = null;
+        this.entityProfileStatus = null;
+        return;
+      }
+
+      this.userDisplayName = data.fullName || fallbackName || this.currentUser?.displayName || null;
+      this.isGrounded = data.biometricVerified === true || data.status === 'Grounded_Node';
+      this.entityProfileLocation = data.location ?? null;
+      this.entityProfileImagePath = data.biometricImagePath ?? null;
+      this.entityProfileStatus = data.status ?? null;
+      this.profilePictureUrl = data.profilePictureUrl ?? data.photoURL ?? this.profilePictureUrl ?? null;
+      this.anchorTier = data.anchorTier ?? this.anchorTier;
+      this.nodeMultiplier = typeof data.nodeMultiplier === 'number' ? data.nodeMultiplier : this.nodeMultiplier;
     },
 
     subscribeToEntityProfile(uid: string) {
       const profileRef = doc(db, 'entities', uid, 'profile', 'main');
       return onSnapshot(profileRef, (snapshot) => {
         if (snapshot.exists()) {
-          const data = snapshot.data();
-          this.userDisplayName = data.fullName || this.currentUser?.displayName || null;
-          this.isGrounded = data.biometricVerified === true || data.status === 'Grounded_Node';
-          this.entityProfileLocation = data.location ?? null;
-          this.entityProfileImagePath = data.biometricImagePath ?? null;
-          this.entityProfileStatus = data.status ?? null;
+          this.applyEntityProfileSnapshot(snapshot.data(), this.currentUser?.displayName ?? null);
         } else {
-          this.userDisplayName = this.currentUser?.displayName || null;
-          this.isGrounded = false;
-          this.entityProfileLocation = null;
-          this.entityProfileImagePath = null;
-          this.entityProfileStatus = null;
+          this.applyEntityProfileSnapshot(null, this.currentUser?.displayName ?? null);
         }
       });
     },

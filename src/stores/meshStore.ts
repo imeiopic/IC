@@ -61,6 +61,9 @@ export const useMeshStore = defineStore('mesh', {
 
       switch (mutation.type) {
         case MutationTypes.BANK_CONNECTION_ESTABLISHED:
+          this.state = 'ACTIVE';
+          this.activeThreads = Math.max(this.activeThreads, 1);
+          this.velocity = Math.min(this.velocity + 0.05, 2.5);
           console.log('[MESH_CORE] Banking secured');
           break;
         case MutationTypes.THREAD_MIGRATION_INITIATED:

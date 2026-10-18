@@ -25,6 +25,28 @@ const basePath = '/sysdocs';
 const documents = ref<Array<string | { name: string; label?: string; path?: string }>>([]);
 const isLoading = ref(true);
 
+function normalizeDocumentPath(path: string) {
+  const candidate = path.trim();
+  if (!candidate) {
+    return '';
+  }
+
+  try {
+    const decoded = decodeURI(candidate);
+    return `/${decoded
+      .replace(/^\/+/, '')
+      .split('/')
+      .map((segment) => encodeURIComponent(segment))
+      .join('/')}`;
+  } catch {
+    return `/${candidate
+      .replace(/^\/+/, '')
+      .split('/')
+      .map((segment) => encodeURIComponent(segment))
+      .join('/')}`;
+  }
+}
+
 async function loadManifest() {
   try {
     const response = await fetch(`${basePath}/index.json`, { cache: 'no-store' });
@@ -34,8 +56,8 @@ async function loadManifest() {
 
     const data = await response.json();
     const fallbackDocuments = [
-      { name: 'IOPIC.pdf', label: 'IOPIC.pdf', path: '/sysdocs/IOPIC.pdf' },
-      { name: 'Logic of Life !.pdf', label: 'Logic of Life !.pdf', path: '/sysdocs/Logic%20of%20Life%20!.pdf' },
+      { name: 'iopic.pdf', label: 'IOPIC.pdf', path: '/sysdocs/iopic.pdf' },
+      { name: 'logicoflife .pdf', label: 'Logic of Life', path: '/sysdocs/logicoflife%20.pdf' },
     ];
 
     const normalizedDocuments = (Array.isArray(data) && data.length > 0 ? data : fallbackDocuments)
@@ -45,7 +67,7 @@ async function loadManifest() {
           return {
             name: normalizedName,
             label: normalizedName.split('/').pop() || normalizedName,
-            path: encodeURI(`${basePath}/${normalizedName}`),
+            path: normalizeDocumentPath(`${basePath}/${normalizedName}`),
           };
         }
 
@@ -55,7 +77,7 @@ async function loadManifest() {
           return {
             name: normalizedName,
             label: entry.label || normalizedName.split('/').pop() || normalizedName,
-            path: encodeURI(entry.path || fallbackPath),
+            path: normalizeDocumentPath(entry.path || fallbackPath),
           };
         }
 
@@ -67,8 +89,8 @@ async function loadManifest() {
   } catch (error) {
     console.warn('[PdfLibraryView] No manifest found; using bundled fallback documents.', error);
     documents.value = [
-      { name: 'IOPIC.pdf', label: 'IOPIC.pdf', path: '/sysdocs/IOPIC.pdf' },
-      { name: 'Logic of Life !.pdf', label: 'Logic of Life !.pdf', path: '/sysdocs/Logic%20of%20Life%20!.pdf' },
+      { name: 'iopic.pdf', label: 'IOPIC.pdf', path: '/sysdocs/iopic.pdf' },
+      { name: 'logicoflife .pdf', label: 'Logic of Life', path: '/sysdocs/logicoflife%20.pdf' },
     ];
   } finally {
     isLoading.value = false;

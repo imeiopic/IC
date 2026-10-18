@@ -40,6 +40,7 @@ backups/
 # Security: Service Account Keys
 *.json
 !package.json
+!public/models/*-weights_manifest.json
 0notes.txt
 
 # SSL Certificates

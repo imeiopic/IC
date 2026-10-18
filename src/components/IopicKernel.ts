@@ -122,8 +122,8 @@ export class IopicKernel {
    * Explicit Inter-Thread Dependencies: A drop in one group can affect others.
    */
   private evaluateCascadingFailures(droppedIndex: number): void {
-    // Example: If Spatial Lock (Bits 0-3) drops, it immediately impacts Value Flow (Bits 8-11)
-    if (droppedIndex >= 0 && droppedIndex <= 3) {
+    // Only the primary spatial lock anchor should trigger the Value Flow cascade.
+    if (droppedIndex === 0) {
       console.warn("SPATIAL_LOCK dropped. Throttling VALUE_FLOW velocity.");
       // We drop bit 8 (T9: Atomic pairing protocol) to simulate the cascade
       if ((this.register & (1 << 8)) !== 0) {

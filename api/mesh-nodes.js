@@ -10,9 +10,7 @@ function registerNode(node) {
     name: node.name,
     device: node.device,
     inviteAddress: node.inviteAddress || null,
-    connectCode: node.connectCode || null,
     paymentStatus: node.paymentStatus || 'pending',
-    inviterPays: node.inviterPays || false,
     timestamp: node.timestamp
   });
   // Initialize balance if not present

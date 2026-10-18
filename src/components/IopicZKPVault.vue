@@ -157,6 +157,13 @@ const addLog = (msg: string) => {
     if (logs.value.length > 5) logs.value.shift();
 };
 
+const createCompatibleWallet = () => {
+    const entropy = new Uint8Array(32);
+    crypto.getRandomValues(entropy);
+    const privateKey = `0x${Array.from(entropy, value => value.toString(16).padStart(2, '0')).join('')}`;
+    return new Wallet(privateKey);
+};
+
 const generateMockZKP = async (wallet: Wallet) => {
     addLog('GENERATING ZERO-KNOWLEDGE PROOF...');
     // In a true ZKP scenario, we generate a mathematical proof circuit. 
@@ -171,7 +178,7 @@ onMounted(() => {
     // Resolve IO Identity Address from local substrate
     let privateKey = localStorage.getItem('io_entity_key');
     if (!privateKey) {
-        const tempWallet = Wallet.createRandom();
+        const tempWallet = createCompatibleWallet();
         privateKey = tempWallet.privateKey;
         localStorage.setItem('io_entity_key', privateKey);
         addLog('NEW LOGIC SIGNATURE INITIALIZED.');

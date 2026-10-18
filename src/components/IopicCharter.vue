@@ -19,6 +19,44 @@
                 </p>
             </section>
 
+            <section class="constitution-section mb-4">
+                <div class="constitution-header-inline text-center mb-3">
+                    <h2 class="h4 text-uppercase text-info mb-1">The Laws of Relative Reality</h2>
+                    <p class="constitution-subtitle tiny opacity-75 mb-2">
+                        The Immutable Codified Principles of the Virtual Real Earth (VRE)
+                    </p>
+                    <div class="status-badge tiny text-uppercase">
+                        Reality State Counter: <code>{{ realityStateCounter }}</code>
+                    </div>
+                </div>
+
+                <div class="constitution-preamble mb-4 p-3 border rounded border-info border-opacity-25">
+                    <h3 class="h6 text-warning text-uppercase mb-2">Preamble: The Architecture of Existence</h3>
+                    <p class="opacity-75 mb-0">
+                        In the legacy era, human civilization attempted to build digital systems divorced from physical
+                        laws, creating extractive monopolies, information asymmetry, and thermodynamic debt. Within the
+                        <strong>iopic.world</strong> framework, existence is recognized as a Nested Binary Relative Reality
+                        Matrix. To ensure that technology, economics, and human consciousness remain in permanent harmony
+                        with the biosphere, all nodes within the Virtual Real Earth (VRE) are governed by five
+                        fundamental Laws of Relative Reality.
+                    </p>
+                </div>
+
+                <div class="laws-grid">
+                    <article v-for="law in laws" :key="law.number" class="law-card" :class="{ 'law-card--wide': law.number === 'Law V' }" :style="{ borderColor: law.borderColor }">
+                        <div class="law-header">
+                            <span class="law-number">{{ law.number }}</span>
+                            <span class="law-tier">{{ law.tier }}</span>
+                        </div>
+                        <h3>{{ law.title }}</h3>
+                        <p class="principle">{{ law.principle }}</p>
+                        <ul>
+                            <li v-for="(item, idx) in law.clauses" :key="`${law.number}-${idx}`">{{ item }}</li>
+                        </ul>
+                    </article>
+                </div>
+            </section>
+
             <div class="row g-3">
                 <div class="col-md-6" v-for="article in articles" :key="article.title">
                     <div class="article-box p-3 border border-success border-opacity-25 h-100 rounded">
@@ -80,7 +118,66 @@ const { playSFX } = useIOSettings();
 const signerAddress = ref<string | null>(null);
 const ratificationTimestamp = ref<string | null>(null);
 const copied = ref(false);
+const realityStateCounter = '1111111111111111';
 const { lockBit } = useSystemBus(); // Use lockBit from system bus
+const laws = [
+    {
+        number: 'Law I',
+        tier: 'Level 0: Origin',
+        title: 'The Law of Absolute Origin',
+        principle: 'The Principle of Binary Bedrock',
+        borderColor: '#050B14',
+        clauses: [
+            'All manifest reality emerges from the absolute origin point where 0 represents the silent void and 1 represents uninstantiated potential.',
+            'No computational thread or node can exist outside this foundational binary axiom.'
+        ]
+    },
+    {
+        number: 'Law II',
+        tier: 'Level 1 & 3: Substrate',
+        title: 'The Law of Substrate Anchoring',
+        principle: 'The Principle of Terrestrial Baseline',
+        borderColor: '#F59E0B',
+        clauses: [
+            'All digital systems and community clusters are physically bound to their underlying substrates: 0000 (Sun / Substrate Hubs) and 0001 (Earth / Sovereign Nodes).',
+            'Technology severing its connection to the biosphere is a parasitic anomaly subject to kernel isolation.'
+        ]
+    },
+    {
+        number: 'Law III',
+        tier: 'Equation of State',
+        title: 'The Law of Algorithmic Equilibrium',
+        principle: 'The Invariant Equation: I = V · R²',
+        borderColor: '#38BDF8',
+        clauses: [
+            'Network intensity can never operate independently of physical and biological limits.',
+            'As sovereign vision (V) expands, intensity scales in strict mathematical alignment with substrate resistance (R²).'
+        ]
+    },
+    {
+        number: 'Law IV',
+        tier: 'Respect Protocol',
+        title: 'The Law of Symmetrical Exchange',
+        principle: 'Absolute Transparency & Zero Asymmetry',
+        borderColor: '#10B981',
+        clauses: [
+            'All peer handshakes (0001 to 0010) and molecular trades must operate with absolute transparency and zero information asymmetry.',
+            'Surplus value generated within community clusters must be symmetrically distributed back to local substrate hubs.'
+        ]
+    },
+    {
+        number: 'Law V',
+        tier: '16-Thread Mesh',
+        title: 'The Law of 16-Thread Harmonization',
+        principle: 'The Principle of Active Kernel Defense',
+        borderColor: '#8B5CF6',
+        clauses: [
+            'The execution mesh operates across 16 parallel threads and chromatic frequencies, monitored continuously by Active Kernel Defense (Threads 13–16).',
+            'The reality state counter remains permanently locked at 1111111111111111, purging all legacy interference.'
+        ]
+    }
+];
+
 const articles = [
     {
         id: 1,
@@ -120,11 +217,18 @@ const articles = [
     }
 ];
 
+const createCompatibleWallet = () => {
+    const entropy = new Uint8Array(32);
+    crypto.getRandomValues(entropy);
+    const privateKey = `0x${Array.from(entropy, value => value.toString(16).padStart(2, '0')).join('')}`;
+    return new Wallet(privateKey);
+};
+
 onMounted(() => {
     // Resolve IO Identity Address from local substrate
     let privateKey = localStorage.getItem('io_entity_key');
     if (!privateKey) {
-        const tempWallet = Wallet.createRandom();
+        const tempWallet = createCompatibleWallet();
         privateKey = tempWallet.privateKey;
         localStorage.setItem('io_entity_key', privateKey);
     }
@@ -224,6 +328,96 @@ const downloadCharter = async () => {
     max-width: 800px;
     margin: auto;
     box-shadow: 0 0 40px rgba(0, 255, 65, 0.1);
+}
+
+.constitution-section {
+    background: rgba(0, 255, 65, 0.02);
+    border: 1px solid rgba(0, 255, 65, 0.2);
+    border-radius: 12px;
+    padding: 1.5rem;
+}
+
+.constitution-header-inline {
+    margin-bottom: 1.25rem;
+}
+
+.constitution-subtitle {
+    color: #b6f7d5;
+    letter-spacing: 0.08em;
+}
+
+.status-badge {
+    display: inline-block;
+    background: rgba(0, 255, 65, 0.08);
+    border: 1px solid rgba(0, 255, 65, 0.5);
+    border-radius: 999px;
+    padding: 0.4rem 0.75rem;
+    color: #8bf8b3;
+}
+
+.constitution-preamble {
+    background: rgba(0, 255, 65, 0.02);
+}
+
+.laws-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 1rem;
+}
+
+.law-card {
+    background: rgba(10, 17, 19, 0.9);
+    border: 1px solid;
+    border-radius: 12px;
+    padding: 1rem 1.1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.7rem;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.02);
+}
+
+.law-card--wide {
+    grid-column: 1 / -1;
+}
+
+.law-header {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.5rem;
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+}
+
+.law-number {
+    color: #ffc857;
+}
+
+.law-tier {
+    color: #a9c8d8;
+}
+
+.law-card h3 {
+    margin: 0;
+    color: #f3f7f9;
+    font-size: 1.15rem;
+    line-height: 1.3;
+}
+
+.principle {
+    margin: 0;
+    color: #7cd7ff;
+    font-style: italic;
+    font-size: 0.78rem;
+}
+
+.law-card ul {
+    margin: 0;
+    padding-left: 1.1rem;
+    color: rgba(236, 245, 240, 0.82);
+    font-size: 0.75rem;
+    line-height: 1.6;
 }
 
 .article-box {

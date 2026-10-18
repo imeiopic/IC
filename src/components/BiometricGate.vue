@@ -114,7 +114,7 @@ import {
     biometricVerifyCallable,
     send2faCallable,
     verify2FaCallable
-} from '@/firebase';
+} from '../firebase';
 import { CButton, CSpinner } from '@coreui/vue';
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
@@ -130,7 +130,7 @@ const props = defineProps<{
   user: AuthUser | null;
   errors: GlobalError[];
   isVerified: boolean;
-  globalError: string;
+  globalError?: string;
 }>();
 
 const emit = defineEmits([
@@ -404,7 +404,16 @@ watch(
 onMounted(async () => {
   await nextTick();
   if (!props.isVerified) {
-    initCamera();
+    try {
+      if (typeof navigator !== 'undefined' && navigator.mediaDevices?.getUserMedia) {
+        await initCamera();
+      } else {
+        emit('update:globalError', 'Camera access is unavailable in this browser.');
+      }
+    } catch (error) {
+      console.warn('Biometric camera initialization skipped:', error);
+      emit('update:globalError', 'Camera access is unavailable. You can still continue to the IME shell.');
+    }
   }
 });
 

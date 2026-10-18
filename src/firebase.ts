@@ -1,5 +1,5 @@
 // src/firebase.ts
-import { initializeApp } from 'firebase/app';
+import { getApp, getApps, initializeApp } from 'firebase/app';
 import { getFirestore } from 'firebase/firestore';
 import { getAuth } from 'firebase/auth';
 import { getStorage } from 'firebase/storage';
@@ -15,7 +15,7 @@ const firebaseConfig = {
   appId: import.meta.env.VITE_FIREBASE_APP_ID
 };
 
-export const app = initializeApp(firebaseConfig);
+export const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
 export const db = getFirestore(app);
 export const functions = getFunctions(app);
 export const auth = getAuth(app);
@@ -23,5 +23,10 @@ export const storage = getStorage(app);
 
 export const biometricEnrollCallable = httpsCallable(functions, 'biometricEnroll');
 export const biometricVerifyCallable = httpsCallable(functions, 'biometricVerify');
+export const biometricLookupCallable = httpsCallable(functions, 'biometricLookup');
+export const registerUserDeviceCallable = httpsCallable(functions, 'registerUserDevice');
+export const listUserDevicesCallable = httpsCallable(functions, 'listUserDevices');
+export const updateUserDeviceStatusCallable = httpsCallable(functions, 'updateUserDeviceStatus');
+export const transferIOBankFundsCallable = httpsCallable(functions, 'transferIOBankFunds');
 export const send2faCallable = httpsCallable(functions, 'send2fa');
 export const verify2FaCallable = httpsCallable(functions, 'verify2fa');

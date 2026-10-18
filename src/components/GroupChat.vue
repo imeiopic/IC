@@ -37,7 +37,7 @@
 
 <script setup lang="ts">
 import { db } from '@/firebase';
-import { useAuth } from '@composables/useAuth';
+import { useAuth } from '@/composables/useAuth';
 import { CButton } from '@coreui/vue';
 import { addDoc, collection, doc, getDoc, onSnapshot, orderBy, query, serverTimestamp, where } from 'firebase/firestore';
 import { nextTick, ref, watch } from 'vue';

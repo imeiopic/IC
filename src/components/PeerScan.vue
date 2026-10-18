@@ -1,118 +1,71 @@
 <template>
-  <CContainer
-    fluid
-    class="peer-scan-substrate p-4 bg-black min-vh-100 font-mono text-white d-flex align-items-center justify-content-center"
-  >
-    <CCard
-      class="bg-zinc-900 border-info shadow-glow text-center p-4 animate-in"
-      style="max-width: 450px"
-    >
-      <CCardHeader class="bg-transparent border-0 mb-3">
-        <h2 class="text-glow text-info italic font-black m-0">PEER_SCAN_QRC</h2>
-        <div class="tiny text-zinc-500 uppercase tracking-widest">Scan_Sovereign_Handshake</div>
-      </CCardHeader>
+  <div class="scan-shell">
+    <div class="topbar">
+      <div>
+        <div class="eyebrow">IOPIC // PEER SCAN</div>
+        <h1>PEER_SCAN_QRC</h1>
+      </div>
+      <button class="ghost-btn" @click="router.push('/qrc')">GENERATE QR</button>
+    </div>
 
-      <CCardBody>
-        <div class="scanner-container position-relative mb-4">
-          <video ref="videoElement" class="w-100 rounded-4 border border-info shadow-info"></video>
-          <div
-            v-if="!cameraActive"
-            class="camera-placeholder position-absolute top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center bg-black-50 rounded-4"
-          >
-            <CSpinner color="info" />
-          </div>
-          <div
-            v-if="scanResult"
-            class="scan-overlay position-absolute top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center bg-success-50 rounded-4"
-          >
-            <i class="bi bi-check-circle-fill text-white display-4"></i>
-          </div>
+    <div class="scan-panel">
+      <div class="camera-stage">
+        <video ref="videoElement" />
+        <div v-if="!cameraActive" class="camera-overlay">ACTIVATING SCANNER...</div>
+        <div v-if="scanResult" class="success-overlay">
+          <span>PEER SIGHTED</span>
+        </div>
+      </div>
+
+      <div class="status-stack">
+        <div class="status-row">
+          <span class="label">STATUS</span>
+          <strong>{{ scanResult ? 'HANDSHAKE READY' : errorMessage || (cameraActive ? 'SCANNING FOR PEER PULSE...' : 'WAITING FOR CAMERA') }}</strong>
         </div>
 
-        <div class="scan-status mb-4">
-          <div v-if="scanResult" class="small font-black text-success">
-            PEER_SIGHTED: {{ scanResult.peerId }}
-          </div>
-          <div v-else-if="errorMessage" class="small font-black text-danger">
-            ERROR: {{ errorMessage }}
-          </div>
-          <div v-else class="small font-black text-info">
-            {{ cameraActive ? 'SCANNING_FOR_PEER_PULSE...' : 'ACTIVATING_SCANNER...' }}
-          </div>
+        <div v-if="scanResult" class="status-row">
+          <span class="label">PEER_ID</span>
+          <strong>{{ scanResult.peerId }}</strong>
         </div>
 
-        <p class="small text-zinc-400 italic mb-4">
-          "Point your camera at a peer's QR code to establish a direct connection."
-        </p>
-
-        <div class="d-flex flex-column gap-2">
-          <CButton
-            color="info"
-            class="w-100 py-3 font-black italic shadow-info"
-            @click="initiatePeerConnection"
-          >
-            <i class="bi bi-link-45deg me-2"></i>INITIATE_PEER_CONNECTION
-          </CButton>
-
-          <CButton
-            v-if="!cameraActive"
-            color="dark"
-            variant="outline"
-            class="w-100 font-black tiny text-zinc-500 border-zinc-800"
-            @click="startScanner"
-          >
-            ACTIVATE_CAMERA
-          </CButton>
-          <CButton
-            v-else
-            color="dark"
-            variant="outline"
-            class="w-100 font-black tiny text-zinc-500 border-zinc-800"
-            @click="stopScanner"
-          >
-            DEACTIVATE_CAMERA
-          </CButton>
-
-          <hr class="border-zinc-800 my-3" />
-
-          <CButton
-            color="secondary"
-            variant="outline"
-            class="w-100 font-black tiny text-zinc-500 border-zinc-800"
-            @click="router.push('/peer')"
-          >
-            <i class="bi bi-qr-code me-2"></i>SWITCH_TO_GENERATOR
-          </CButton>
+        <div v-if="scanResult" class="status-row quote">
+          <span class="label">QUOTE</span>
+          <strong>${{ scanConnectionFee.usd.toFixed(3) }} USD / {{ ValueMesh.quoteQrScanConnection('io').io.toFixed(3) }} IO</strong>
         </div>
-      </CCardBody>
 
-      <CCardFooter class="bg-transparent border-0 mt-3">
-        <div class="tiny text-zinc-700 font-mono">I = VR² | THE LOOP IS VISIBLE</div>
-      </CCardFooter>
-    </CCard>
-  </CContainer>
+        <div class="button-stack">
+          <button class="primary-btn" @click="initiatePeerConnection">INITIATE_PEER_CONNECTION</button>
+          <button class="secondary-btn" @click="cameraActive ? stopScanner() : startScanner()">
+            {{ cameraActive ? 'DEACTIVATE_CAMERA' : 'ACTIVATE_CAMERA' }}
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted } from 'vue';
+import { ref, onMounted, onUnmounted, computed } from 'vue';
 import QrScanner from 'qr-scanner';
-import { useRouter } from 'vue-router';
-import { pickVideoConstraints } from '../utils/camera';
+import { useRoute, useRouter } from 'vue-router';
+import { pickVideoConstraints } from '@/utils/camera';
+import { acceptPeerHandshake, extractPeerIdFromUrl } from '@/utils/peerConnections';
+import { useAuth } from '@/composables/useAuth';
+import { ValueMesh } from '@/services/ValueMesh';
 
+const route = useRoute();
 const router = useRouter();
+const { user } = useAuth();
 
 const videoElement = ref<HTMLVideoElement | null>(null);
 const qrScanner = ref<QrScanner | null>(null);
 const cameraActive = ref(false);
 const scanResult = ref<{ peerId: string } | null>(null);
 const errorMessage = ref('');
+const scanConnectionFee = ValueMesh.quoteQrScanConnection();
 
-/**
- * Starts the QR code scanner using the device's camera.
- */
 const startScanner = async () => {
   errorMessage.value = '';
-  scanResult.value = null;
   if (!videoElement.value) {
     errorMessage.value = 'Video element not found.';
     return;
@@ -134,142 +87,199 @@ const startScanner = async () => {
         highlightCodeOutline: true,
         maxScansPerSecond: 5,
         preferredCamera: 'environment',
-        constraints: {
-          video: constraints,
-        },
+        constraints: { video: constraints },
       } as any
     );
 
     await qrScanner.value.start();
     cameraActive.value = true;
-    console.log('SCANNER_ACTIVE: Camera started.');
   } catch (err: any) {
-    console.error('SCANNER_ERROR: Failed to start camera:', err);
-    errorMessage.value = `Failed to start camera: ${err.message || 'Unknown error'}. Please ensure camera permissions are granted.`;
+    errorMessage.value = `Failed to start camera: ${err.message || 'Unknown error'}`;
     cameraActive.value = false;
   }
 };
 
-/**
- * Stops the QR code scanner and releases the camera.
- */
 const stopScanner = () => {
   if (qrScanner.value) {
     qrScanner.value.stop();
-    qrScanner.value.destroy(); // Clean up resources
+    qrScanner.value.destroy();
     qrScanner.value = null;
     cameraActive.value = false;
-    console.log('SCANNER_INACTIVE: Camera stopped.');
   }
 };
 
-/**
- * Handles the decoded QR code data.
- * Extracts the peerId from the URL.
- * @param data The decoded string from the QR code.
- */
 const handleScanResult = (data: string) => {
-  try {
-    const url = new URL(data);
-    const peerId = url.searchParams.get('peerId');
-    if (peerId) {
-      scanResult.value = { peerId };
-      errorMessage.value = '';
-      console.log('PEER_SIGHTED:', peerId);
-      // Optionally, automatically initiate connection here or wait for user click
-    } else {
-      errorMessage.value = 'Invalid QR code: No peerId found.';
-      console.warn('INVALID_QRC: No peerId parameter in URL:', data);
-    }
-  } catch (e) {
-    errorMessage.value = 'Invalid QR code format.';
-    console.error('INVALID_QRC_FORMAT:', e);
+  const peerId = extractPeerIdFromUrl(data);
+  if (peerId) {
+    scanResult.value = { peerId };
+    errorMessage.value = '';
+    return;
   }
+
+  errorMessage.value = 'Invalid QR code: missing peerId.';
 };
 
-/**
- * Placeholder for initiating the actual peer-to-peer connection.
- */
-const initiatePeerConnection = () => {
-  if (scanResult.value && scanResult.value.peerId) {
-    alert(`INITIATING_CONNECTION_TO_PEER: ${scanResult.value.peerId}`);
-    // TODO: Implement actual WebRTC or other P2P connection logic here
-    // This would likely involve signaling through Firebase or another backend.
-    // router.push(`/connect/${scanResult.value.peerId}`); // Example navigation
-  } else {
+const currentUserId = computed(() => user.value?.uid || 'anonymous');
+
+const initiatePeerConnection = async () => {
+  if (!scanResult.value?.peerId) {
     errorMessage.value = 'No peer QR code scanned yet.';
+    return;
+  }
+
+  try {
+    await acceptPeerHandshake(scanResult.value.peerId, currentUserId.value);
+    router.push('/ideal');
+  } catch (err: any) {
+    errorMessage.value = `Failed to initiate peer connection: ${err.message || 'Unknown error'}`;
   }
 };
 
-onMounted(() => {
-  console.log('PEER_SCAN: QR Code Scanner Substrate Active.');
-  startScanner(); // Attempt to start scanner automatically on mount
+onMounted(async () => {
+  const peerIdFromQuery = typeof route.query.peerId === 'string' ? route.query.peerId : null;
+  if (peerIdFromQuery) {
+    scanResult.value = { peerId: peerIdFromQuery };
+    return;
+  }
+
+  await startScanner();
 });
 
 onUnmounted(() => {
-  stopScanner(); // Ensure camera is stopped when component is unmounted
+  stopScanner();
 });
 </script>
 
 <style scoped>
-.peer-scan-substrate {
-  background: radial-gradient(circle at center, #0a0a0a 0%, #000 100%);
+.scan-shell {
+  min-height: 100vh;
+  background: radial-gradient(circle at center, rgba(10, 37, 48, 0.75), rgba(2, 6, 12, 1) 58%);
+  color: #ecfeff;
+  padding: 40px 24px 80px;
 }
-.text-glow {
-  text-shadow: 0 0 15px rgba(0, 229, 255, 0.4);
+.topbar {
+  max-width: 1100px;
+  margin: 0 auto 24px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
 }
-.shadow-glow {
-  box-shadow: 0 0 40px rgba(0, 229, 255, 0.15) !important;
+.eyebrow {
+  font-size: 0.72rem;
+  letter-spacing: 0.16em;
+  color: #7dd3fc;
 }
-.shadow-info {
-  box-shadow: 0 0 20px rgba(0, 229, 255, 0.2);
+h1 {
+  margin-top: 8px;
+  font-size: clamp(2rem, 3vw, 3rem);
+  letter-spacing: 0.08em;
 }
-
-.scanner-container {
-  width: 100%;
-  max-width: 300px; /* Adjust as needed */
+.ghost-btn,
+.primary-btn,
+.secondary-btn {
+  border: 1px solid rgba(125, 211, 252, 0.35);
+  background: rgba(15, 23, 42, 0.7);
+  color: #f0f9ff;
+  padding: 0.8rem 1.1rem;
+  border-radius: 999px;
+  cursor: pointer;
+  font-weight: 700;
+  transition: 0.2s ease;
+}
+.primary-btn {
+  background: linear-gradient(135deg, #22d3ee, #38bdf8);
+  color: #04151d;
+  border-color: transparent;
+}
+.secondary-btn {
+  border-color: rgba(148, 163, 184, 0.4);
+}
+.scan-panel {
+  max-width: 1100px;
   margin: 0 auto;
-  aspect-ratio: 1 / 1; /* Keep video square */
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(300px, 0.9fr);
+  gap: 24px;
+  background: rgba(8, 15, 25, 0.85);
+  border: 1px solid rgba(125, 211, 252, 0.2);
+  border-radius: 26px;
+  padding: 24px;
+}
+.camera-stage {
+  position: relative;
+  background: rgba(2, 6, 12, 0.8);
+  min-height: 470px;
+  border-radius: 20px;
   overflow: hidden;
+  border: 1px solid rgba(125, 211, 252, 0.2);
 }
-
-.scanner-container video {
-  display: block; /* Remove extra space below video */
+.camera-stage video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  background: #010b12;
 }
-
-.camera-placeholder {
-  background-color: rgba(0, 0, 0, 0.7);
+.camera-overlay,
+.success-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(2, 6, 12, 0.3);
+  color: #9fe7ff;
+  font-size: 0.8rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
 }
-
-.scan-overlay {
-  background-color: rgba(40, 167, 69, 0.5); /* Semi-transparent green */
+.success-overlay {
+  background: rgba(34, 197, 94, 0.18);
+  color: #dcfce7;
+  font-weight: 700;
 }
-
-.animate-in {
-  animation: fadeIn 0.8s ease-out;
+.status-stack {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 18px;
 }
-
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(20px);
+.status-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgba(15, 23, 42, 0.7);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+}
+.label {
+  color: #7dd3fc;
+  font-size: 0.7rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+.status-row strong {
+  color: #f8fafc;
+  font-size: 0.96rem;
+  word-break: break-all;
+}
+.quote strong {
+  color: #c7f9cc;
+}
+.button-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+@media (max-width: 820px) {
+  .scan-panel {
+    grid-template-columns: 1fr;
   }
-  to {
-    opacity: 1;
-    transform: translateY(0);
+  .topbar {
+    flex-direction: column;
+    align-items: flex-start;
   }
 }
-
-.font-black {
-  font-weight: 900;
-}
-.tiny {
-  font-size: 0.65rem;
-}
-.italic {
-  font-style: italic;
-}
-.bg-success-50 {
-  background-color: rgba(40, 167, 69, 0.5);
-} /* Custom class for semi-transparent success */
 </style>

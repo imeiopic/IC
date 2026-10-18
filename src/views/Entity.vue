@@ -1,5 +1,13 @@
 <template>
-  <CContainer fluid class="entity-substrate p-4 bg-black min-vh-100 font-mono text-white">
+  <div v-if="showZoomSequence" class="entity-zoom-shell">
+    <ZoomEarthToMe
+      :target-coords="entityCoords"
+      :cluster-id="userId"
+      @zoom-complete="handleZoomComplete"
+    />
+  </div>
+
+  <CContainer v-else fluid class="entity-substrate p-4 bg-black min-vh-100 font-mono text-white">
     <header class="d-flex justify-content-between align-items-center mb-5 border-bottom border-zinc-800 pb-3">
       <div class="brand d-flex align-items-center gap-3">
         <i class="bi bi-person-bounding-box text-info h3 m-0"></i>
@@ -42,6 +50,11 @@
               {{ userStore.userDisplayName || 'Sovereign_Node' }}
             </h3>
             <p class="tiny text-zinc-500 font-mono tracking-widest mb-4">{{ userId }}</p>
+
+            <div v-if="userStore.isGrounded" class="grounding-success mb-4 border border-success rounded p-3 bg-success bg-opacity-10 text-start">
+              <div class="tiny text-success uppercase mb-2">GROUNDING_SUCCESS</div>
+              <div class="small text-success fw-bold">ENTITY_NODE_STABLE</div>
+            </div>
 
             <div class="identity-meta mb-4 border border-zinc-800 rounded p-3 bg-black text-start">
               <div class="tiny text-zinc-500 uppercase mb-2">Identity_Profile</div>
@@ -150,12 +163,20 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { useUserStore } from '@/stores/userStore'; // Ensure path matches your project structure
+import ZoomEarthToMe from '../components/ZoomEarthToMe.vue';
 
 const router = useRouter();
 const userStore = useUserStore();
+
+const showZoomSequence = ref(true);
+const entityCoords = computed(() => {
+  const lat = userStore.entityProfileLocation?.lat ?? 0;
+  const lng = userStore.entityProfileLocation?.lng ?? 0;
+  return [lat, lng] as [number, number];
+});
 
 // Dynamically compute the Node ID
 const userId = computed(() => userStore.currentUser?.uid || 'AWAITING_PULSE');
@@ -182,6 +203,10 @@ const displayGroundedDate = computed(() => {
   }
   return '2026-06-01'; 
 });
+
+const handleZoomComplete = () => {
+  showZoomSequence.value = false;
+};
 
 onMounted(() => {
   // If the user lands here directly without auth context, boot them to root
@@ -227,6 +252,10 @@ onMounted(() => {
 .animate-spin {
   display: inline-block;
   animation: spin 1s linear infinite;
+}
+
+.grounding-success {
+  box-shadow: 0 0 20px rgba(40, 167, 69, 0.2);
 }
 
 @keyframes pulse {

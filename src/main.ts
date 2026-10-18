@@ -4,6 +4,7 @@ import * as Sentry from '@sentry/vue';
 import App from './App.vue';
 import { SPICE } from './SPICE';
 import { ensureGoogleMapsLoaded } from './utils/googleMaps';
+import { installChromeRuntimeErrorGuard } from './utils/browserRuntimeGuard';
 
 // Global Styles
 import 'bootstrap/dist/css/bootstrap.min.css';
@@ -18,6 +19,7 @@ const app = createApp(App);
 async function bootstrap(): Promise<void> {
   // 1. Activate Security Shield
   SPICE.activateGlobalShield();
+  installChromeRuntimeErrorGuard();
 
   // 2. Setup Pinia & Auth before mounting
   app.use(pinia);
@@ -75,6 +77,10 @@ app.config.errorHandler = (err, _instance, info) => {
 };
 
 bootstrap().catch(err => {
+  if (err instanceof Error && /message port closed before a response was received/i.test(err.message)) {
+    console.warn('[BOOTSTRAP] Suppressed browser runtime interruption during startup.');
+    return;
+  }
   console.error('FATAL_BOOTSTRAP_FAILURE:', err);
   document.body.innerHTML = '<h1>System Offline: Critical Initialization Failure</h1>';
 });

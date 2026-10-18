@@ -16,7 +16,7 @@ export interface RealWorldBankAccount {
 }
 
 export interface PaymentMethod {
-  type: 'CashApp' | 'PayPal' | 'Other';
+  type: 'CashApp' | 'Other';
   label: string;
   details: string;
 }
@@ -65,7 +65,6 @@ export const person01: Person = {
   },
   paymentMethods: [
     { type: 'CashApp', label: 'CashApp', details: '$imeiopic' },
-    { type: 'PayPal', label: 'PayPal', details: 'paypal.me/imeiopic' },
     { type: 'Other', label: 'Venmo', details: '@imeiopic' },
   ],
 };

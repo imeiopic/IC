@@ -62,7 +62,6 @@ describe("Cloud Functions: External Integrations", () => {
       const request = { data: {} } as any;
       
       const result = await createStripeCheckoutSession.run(request);
-      const result = await createStripeCheckoutSession.run(request);
       
       expect(result).toEqual({ success: false, message: "Unauthenticated request." });
     });

@@ -13,7 +13,7 @@
 
           <a
             v-if="!showNameInput"
-            class="enter-io-portal"
+            class="enter-io enter-io-portal"
             href="#"
             @click.prevent="showNameInput = true"
             @mouseenter="isHoveringEnter = true"
@@ -34,12 +34,24 @@
             <template v-else>
               <div class="name-entry-wrapper">
                 <input
+                  id="username-input"
                   v-model="username"
                   type="text"
                   placeholder="ENTER SOVEREIGN NAME"
                   @keyup.enter="tryRoute"
                   class="sovereign-input"
+                  aria-label="Sovereign Name"
                 />
+                <button
+                  type="button"
+                  class="voice-input-btn"
+                  :class="{ listening: isVoiceListening }"
+                  aria-label="Voice Input"
+                  aria-pressed="false"
+                  @click="toggleVoiceInput"
+                >
+                  Voice Input
+                </button>
                 <button @click="tryRoute" class="init-btn">INITIALIZE_NODE</button>
               </div>
             </template>
@@ -76,6 +88,7 @@ const router = useRouter();
 const showNameInput = ref(false);
 const username = ref('');
 const isIOsticAcknowledged = ref(false);
+const isVoiceListening = ref(false);
 const isHoveringEnter = ref(false);
 const activeTab = ref('Default');
 
@@ -94,6 +107,10 @@ const handleTabSelect = (tabName) => {
 
 const handleAcknowledge = () => {
   isIOsticAcknowledged.value = true;
+};
+
+const toggleVoiceInput = () => {
+  isVoiceListening.value = !isVoiceListening.value;
 };
 
 const tryRoute = () => {
@@ -138,6 +155,33 @@ const tryRoute = () => {
 .placeholder-text {
   text-align: center;
   border-color: #7fff00;
+}
+
+.name-entry-wrapper {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.sovereign-input {
+  min-width: min(360px, 100%);
+}
+
+.voice-input-btn {
+  border: 1px solid rgba(125, 211, 252, 0.8);
+  background: rgba(15, 23, 42, 0.8);
+  color: #dff7ff;
+  padding: 0.75rem 1rem;
+  cursor: pointer;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.voice-input-btn.listening {
+  background: rgba(6, 182, 212, 0.28);
+  box-shadow: 0 0 18px rgba(34, 211, 238, 0.35);
 }
 
 .back-btn {

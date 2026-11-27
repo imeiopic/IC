@@ -3,13 +3,6 @@
     fluid
     class="home-substrate p-0 bg-black min-vh-100 overflow-hidden font-mono text-white d-flex align-items-center justify-content-center"
   >
-    <ZoomEarthToMe
-      v-if="isZooming"
-      :target-coords="[currentCoords.lat, currentCoords.lng]"
-      :cluster-id="currentNodeId"
-      @zoom-complete="handleZoomComplete"
-    />
-
     <WelcomeShield v-if="showWelcomeShield" @initialized="handleWelcomeShieldInitialized" />
 
     <transition name="fade">
@@ -36,7 +29,7 @@
     </transition>
 
     <div v-if="!isLoading" class="portal-manifest animate-in text-center">
-      <nav class="iohome-navbar" aria-label="MyWorld navigation">
+      <nav class="myworld-navbar" aria-label="MyWorld navigation">
         <div class="brand-block">
           <span class="brand-mark">IO</span>
           <span class="brand-text">MY WORLD</span>
@@ -59,7 +52,25 @@
         <p class="tiny tracking-widest text-zinc-500 uppercase mt-n2">{{ heroSubtitle }}</p>
       </div>
 
+      <MyWorldMap />
+
       <div class="action-grid d-flex flex-column gap-3 mx-auto" style="max-width: 350px">
+        <div class="interaction-preview">
+          <div class="preview-header">
+            <span class="tiny uppercase text-zinc-500">Node interaction</span>
+            <span class="preview-status">{{ activeNodeCount }} live</span>
+          </div>
+          <div class="preview-message">{{ interactionSummary }}</div>
+          <div class="preview-actions">
+            <CButton color="info" variant="outline" class="py-2 px-3 tiny fw-black" @click="router.push('/peer-scan')">
+              Scan peer
+            </CButton>
+            <CButton color="dark" variant="outline" class="py-2 px-3 tiny fw-black" @click="router.push('/entity')">
+              Open mesh
+            </CButton>
+          </div>
+        </div>
+
         <CButton
           v-if="!showWelcomeShield"
           color="info"
@@ -104,6 +115,14 @@
           </CButton>
         </div>
 
+        <CButton
+          color="dark"
+          class="py-2 border-zinc-800 tiny font-black text-zinc-500"
+          @click="router.push('/10-things-checklist')"
+        >
+          10 things checklist
+        </CButton>
+
         <CButton color="dark" class="py-2 border-zinc-800 tiny font-black text-zinc-500" @click="router.push('/manifesto')">
           {{ manifestoButtonLabel }}
         </CButton>
@@ -135,7 +154,7 @@ import { ref, onMounted, onUnmounted, computed } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useUserStore } from '../stores/userStore';
 import WelcomeShield from '../components/WelcomeShield.vue';
-import ZoomEarthToMe from '../components/ZoomEarthToMe.vue';
+import MyWorldMap from '../components/MyWorldMap.vue';
 import { homeContentConfig } from '../config/homeViewConfig';
 import { useHomeActions } from '../composables/useHomeActions';
 import { useHomeViewState } from '../composables/useHomeViewState';
@@ -146,7 +165,8 @@ const route = useRoute();
 const userStore = useUserStore();
 
 const navLinks = [
-  { label: 'Interaction', to: '/interaction', matches: ['/interaction', '/entity'] },
+  { label: 'Interaction', to: '/peer-scan', matches: ['/interaction', '/entity', '/peer-scan', '/scan-qrc'] },
+  { label: 'My City', to: '/my-city', matches: ['/my-city', '/mycity'] },
   { label: 'Connections', to: '/connections', matches: ['/connections'] },
   { label: 'My Contacts', to: '/mycontacts', matches: ['/mycontacts'] },
   { label: 'My Groups', to: '/mygroups', matches: ['/mygroups', '/mywifi', '/create-group', '/manage-groups', '/group'] },
@@ -160,7 +180,6 @@ const isRouteActive = (target: { to: string; matches: string[] }) =>
   target.matches.includes(route.path) || route.path === target.to;
 
 const showWelcomeShield = ref(true);
-const isZooming = ref(false);
 const logoFailed = ref(false);
 
 const homeViewState = useHomeViewState(userStore);
@@ -193,6 +212,15 @@ const {
   listDevices,
 } = useDeviceManagement();
 
+const nodeSignals = [
+  { id: 'CLE-NODE-09', online: true },
+  { id: 'NYC-NODE-17', online: true },
+  { id: 'TYO-NODE-31', online: true },
+  { id: 'LDN-NODE-42', online: false },
+];
+
+const activeNodeCount = computed(() => nodeSignals.filter((node) => node.online).length);
+const interactionSummary = computed(() => `Mesh signal stable with ${activeNodeCount.value} sovereign nodes in range.`);
 const heroTitle = computed(() => homeContentConfig.hero.title);
 const heroSubtitle = computed(() => homeContentConfig.hero.subtitle);
 const systemStateLabel = computed(() => homeContentConfig.statusLabels.systemState);
@@ -215,12 +243,7 @@ const handleWelcomeShieldInitialized = () => {
 };
 
 const initiateGrounding = () => {
-  isZooming.value = true;
-};
-
-const handleZoomComplete = () => {
-  isZooming.value = false;
-  const destination = resolveHomeDestination(isAuthenticated.value);
+  const destination = isAuthenticated.value ? resolveHomeDestination(true) : '/grounding';
   void router.push(destination);
 };
 
@@ -241,7 +264,7 @@ onUnmounted(() => {
   background: radial-gradient(circle at center, #0a0a0a 0%, #000 100%);
 }
 
-.iohome-navbar {
+.myworld-navbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -313,6 +336,45 @@ onUnmounted(() => {
   box-shadow: 0 0 18px rgba(125, 211, 252, 0.35);
 }
 
+.interaction-preview {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid rgba(125, 211, 252, 0.2);
+  border-radius: 1rem;
+  background: rgba(8, 15, 25, 0.8);
+}
+
+.preview-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.preview-status {
+  border-radius: 999px;
+  padding: 0.25rem 0.55rem;
+  background: rgba(34, 211, 238, 0.12);
+  border: 1px solid rgba(125, 211, 252, 0.18);
+  color: #a5f3fc;
+  font-size: 0.6rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.preview-message {
+  color: rgba(224, 242, 254, 0.8);
+  line-height: 1.5;
+  font-size: 0.8rem;
+}
+
+.preview-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
 .device-summary-card {
   width: 100%;
   background: rgba(15, 23, 42, 0.85);
@@ -377,7 +439,7 @@ onUnmounted(() => {
 }
 
 @media (max-width: 768px) {
-  .iohome-navbar {
+  .myworld-navbar {
     flex-direction: column;
     border-radius: 1.2rem;
     padding: 1rem;

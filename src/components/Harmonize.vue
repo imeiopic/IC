@@ -11,7 +11,7 @@
 
 <style scoped>
 .harmonize-status {
-  /* Styling consistent with other status/toast messages in IoHome.vue */
+  /* Styling consistent with other status/toast messages in the MyWorld UI */
   border-color: rgba(0, 229, 255, 0.5) !important; /* IOPIC info color with transparency */
   background-color: rgba(0, 229, 255, 0.05) !important; /* IOPIC info color with transparency */
   box-shadow: 0 0 10px rgba(0, 229, 255, 0.2); /* Subtle glow effect */

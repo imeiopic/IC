@@ -1,8 +1,8 @@
 <template>
     <div class="manifesto-viewer shadow-lg rounded border-2 position-relative overflow-hidden">
         <header class="manifesto-header text-center mb-4 pb-3 border-bottom border-success border-opacity-50">
-            <h1 class="h4 font-monospace text-uppercase glitch-manifesto" data-text="16-THREAD DECLARATION OF IOISM">
-                16-THREAD DECLARATION OF IOISM
+            <h1 class="h4 font-monospace text-uppercase glitch-manifesto" data-text="16-THREAD DECLARATION">
+                16-THREAD DECLARATION
             </h1>
             <div class="manifesto-meta tiny font-monospace opacity-75">
                 LOGIC GATE: ARC-MANIFESTO-001 | VERSION: 1.0.0 | VELOCITY: INFINITE

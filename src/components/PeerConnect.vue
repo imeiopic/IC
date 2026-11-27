@@ -91,7 +91,7 @@
 <script setup lang="ts">
 import { ref, onMounted, computed } from 'vue';
 import QrcodeVue from 'qrcode.vue';
-import { useAuth } from '@/composables/useAuth';
+import { useAuth } from '@composables/useAuth';
 import { useRouter } from 'vue-router';
 
 const router = useRouter();

@@ -4,7 +4,6 @@ import { useBankLinkingStore } from './bankLinking';
 
 const createFinancialSession = vi.fn();
 const verifyFinancialSession = vi.fn();
-const collectFinancialConnectionsAccounts = vi.fn();
 
 vi.mock('firebase/functions', () => ({
   getFunctions: () => ({}),
@@ -13,12 +12,6 @@ vi.mock('firebase/functions', () => ({
     if (name === 'verifyFinancialSession') return verifyFinancialSession;
     return vi.fn();
   },
-}));
-
-vi.mock('@stripe/stripe-js', () => ({
-  loadStripe: vi.fn(async () => ({
-    collectFinancialConnectionsAccounts,
-  })),
 }));
 
 describe('useBankLinkingStore', () => {
@@ -30,33 +23,36 @@ describe('useBankLinkingStore', () => {
     createFinancialSession.mockResolvedValue({
       data: { success: true, clientSecret: 'client-secret' },
     });
-    collectFinancialConnectionsAccounts.mockResolvedValue({
-      error: null,
-      session: { id: 'session-123' },
-    });
     verifyFinancialSession.mockResolvedValue({
       data: { success: true, accountId: 'acct_123' },
     });
   });
 
-  it('completes the Stripe financial session and stores the linked bank', async () => {
+  it('stores the direct bank link without a Stripe session', async () => {
     const store = useBankLinkingStore();
 
-    await store.initiateStripeFinancialLink('user-123', { id: 'chase', name: 'Chase' });
+    await store.initiateBankLink({ id: 'chase', name: 'Chase' }, 'user-123');
 
-    expect(createFinancialSession).toHaveBeenCalled();
-    expect(collectFinancialConnectionsAccounts).toHaveBeenCalledWith({
-      clientSecret: 'client-secret',
-    });
-    expect(verifyFinancialSession).toHaveBeenCalledWith({
-      sessionId: 'session-123',
-      bankDetails: { id: 'chase', name: 'Chase' },
-    });
+    expect(createFinancialSession).not.toHaveBeenCalled();
+    expect(verifyFinancialSession).not.toHaveBeenCalled();
     expect(store.linkedBanks).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ id: 'chase', name: 'Chase', status: 'active' }),
       ])
     );
     expect(store.isBankLinked).toBe(true);
+    expect(store.bankLinkingSuccess).toContain('direct bank transfer');
+  });
+
+  it('clears the matching status when a success or error message is set', () => {
+    const store = useBankLinkingStore();
+
+    store.setBankLinkingError('Bank connection failed');
+    expect(store.bankLinkingError).toBe('Bank connection failed');
+    expect(store.bankLinkingSuccess).toBeNull();
+
+    store.setBankLinkingSuccess('Bank connected');
+    expect(store.bankLinkingSuccess).toBe('Bank connected');
+    expect(store.bankLinkingError).toBeNull();
   });
 });

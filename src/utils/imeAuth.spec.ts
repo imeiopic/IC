@@ -12,8 +12,8 @@ describe('IME auth helpers', () => {
     expect(getImeAuthEmail()).toBe(IME_AUTH_EMAIL);
   });
 
-  it('distinguishes protected IME routes from the public entry and login page', () => {
-    expect(isProtectedImeRoute({ path: '/ime', name: 'Ime' })).toBe(false);
+  it('protects the sovereign cockpit while leaving the IME login route public', () => {
+    expect(isProtectedImeRoute({ path: '/ime', name: 'Ime' })).toBe(true);
     expect(isProtectedImeRoute({ path: '/ime/admin', name: 'ImeAdmin' })).toBe(true);
     expect(isProtectedImeRoute({ path: '/ime/login', name: 'ImeLogin' })).toBe(false);
   });

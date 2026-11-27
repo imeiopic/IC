@@ -2,7 +2,7 @@
   <div class="connections-page">
     <header class="connections-header">
       <div>
-        <p class="eyebrow">IoHome / mesh network</p>
+        <p class="eyebrow">MyWorld / mesh network</p>
         <h1>My Connections</h1>
       </div>
       <button class="primary-button" @click="showAddForm = true">Add connection</button>
@@ -171,7 +171,7 @@ const connections = ref<Connection[]>([]);
 const search = ref('');
 const selectedType = ref<ConnectionType | 'All'>('All');
 const showAddForm = ref(false);
-const meshId = ref('iohome://mesh/gh-8v42r');
+const meshId = ref('myworld://mesh/gh-8v42r');
 const userId = ref<string | null>(null);
 let unsubscribeConnections: (() => void) | undefined;
 

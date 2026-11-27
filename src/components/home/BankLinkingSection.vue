@@ -33,13 +33,7 @@ const initiateBankLink = async (bank: { id: string; name: string }) => {
 
   isLinking.value = bank.id;
   try {
-    const linkBank =
-      typeof bankStore.initiateStripeFinancialLink === 'function'
-        ? (bankDetails: { id: string; name: string }) =>
-            bankStore.initiateStripeFinancialLink(user.value!.uid, bankDetails)
-        : (bankDetails: { id: string; name: string }) => bankStore.initiateBankLink(bankDetails);
-
-    await linkBank(bank);
+    await bankStore.initiateBankLink(bank, user.value!.uid);
   } finally {
     isLinking.value = null;
   }

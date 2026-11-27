@@ -88,6 +88,7 @@ import {
 import {
   onAuthStateChanged,
   signInWithPopup,
+  signInWithRedirect,
   GoogleAuthProvider,
 } from "firebase/auth";
 import { BSMolecule } from "./BSMolecule";
@@ -98,7 +99,18 @@ onAuthStateChanged(auth, (u) => {
   user.value = u;
 });
 const signIn = async () => {
-  await signInWithPopup(auth, new GoogleAuthProvider());
+  const provider = new GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: 'select_account' });
+
+  try {
+    await signInWithPopup(auth, provider);
+  } catch (error) {
+    const code = error && typeof error === 'object' && 'code' in error ? String(error.code) : '';
+    if (code === 'auth/popup-blocked' || code === 'auth/cancelled-popup-request' || code === 'auth/popup-closed-by-user') {
+      await signInWithRedirect(auth, provider);
+      return;
+    }
+  }
 };
 
 // --- Real-time Peer Sync ---

@@ -1,5 +1,6 @@
 /**
- * API module - Central point for API calls
+ * API module - Central point for API calls.
+ * The Firebase backend is intentionally disabled for this build.
  */
 
 export async function apiCall(endpoint: string, options?: RequestInit) {
@@ -20,12 +21,9 @@ export class ApiError extends Error {
   }
 }
 
-export async function callFirebaseFunction(name: string, data?: unknown) {
-  return apiCall(`/api/firebase/${name}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(data || {}),
-  });
+export async function callFirebaseFunction(_name: string, data?: unknown) {
+  console.warn(`[Firebase] ${_name} is disabled in this build.`);
+  return data ?? null;
 }
 
 export async function apiFetch(endpoint: string, options?: RequestInit) {

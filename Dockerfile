@@ -14,7 +14,7 @@ COPY . .
 # Build the Vue application. Our custom Vite plugin will synthesize dist/nginx.conf
 # We inject compression and security headers required for SharedArrayBuffer in Self.vue
 RUN npm run build:app && \
-    sed -i '/location \/ {/a \        gzip_static on;\n        brotli_static on;\n        add_header Cross-Origin-Opener-Policy "same-origin";\n        add_header Cross-Origin-Embedder-Policy "require-corp";' dist/browser/nginx.conf && \
+    sed -i '/location \/ {/a \        gzip_static on;\n        brotli_static on;\n        add_header Cross-Origin-Opener-Policy "same-origin-allow-popups";\n        add_header Cross-Origin-Embedder-Policy "require-corp";' dist/browser/nginx.conf && \
     mv dist/browser/nginx.conf /app/nginx.conf
 
 # ==========================================

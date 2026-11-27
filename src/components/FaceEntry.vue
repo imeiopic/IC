@@ -8,6 +8,7 @@
         :is-uploading="isUploading"
         :upload-message="uploadMessage"
         @image-captured="handleImageCaptured"
+        @raw-face-image="handleRawFaceImage"
         @upload-request="handleUploadRequest"
         @error="handleCamCaptureError"
       />
@@ -24,7 +25,7 @@
 </template>
 
 <script setup lang="ts">
-import { CButton, CSpinner } from '@coreui/vue';
+import { CButton } from '@coreui/vue';
 import { ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { signInWithCustomToken } from 'firebase/auth';
@@ -44,6 +45,7 @@ const globalError = ref('');
 const isUploading = ref(false);
 const uploadMessage = ref<string | null>(null);
 const pendingImageData = ref<string | null>(null);
+const pendingBiometricHash = ref<string | null>(null);
 const pendingLivenessAction = ref<string | null>(null);
 const lastProcessedRequest = ref<string | null>(null);
 
@@ -70,10 +72,15 @@ const clearPendingBiometric = () => {
   window.sessionStorage.removeItem(PENDING_FACE_ENTRY_BIOMETRIC_KEY);
 };
 
-const handleImageCaptured = (imageData: string, livenessAction: string | null) => {
+const handleImageCaptured = (biometricHash: string, livenessAction: string | null) => {
+  pendingBiometricHash.value = biometricHash;
+  pendingLivenessAction.value = livenessAction;
+  console.log('FaceEntry: Biometric hash captured and ready for verification.');
+};
+
+const handleRawFaceImage = (imageData: string, livenessAction: string | null) => {
   pendingImageData.value = imageData;
   pendingLivenessAction.value = livenessAction;
-  console.log('FaceEntry: Image captured and ready for face-biometric verification.');
 };
 
 const handleUploadRequest = async (imageData: string, livenessAction: string | null) => {
@@ -157,6 +164,7 @@ watch(
       isUploading.value = false;
       uploadMessage.value = null;
       pendingImageData.value = null;
+      pendingBiometricHash.value = null;
       pendingLivenessAction.value = null;
       lastProcessedRequest.value = null;
     }

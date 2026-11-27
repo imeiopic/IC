@@ -1,11 +1,13 @@
 <template>
   <div class="onboarding-view-container min-vh-100 d-flex align-items-center justify-content-center py-4">
-    <div class="modal-dialog modal-dialog-centered w-100" style="max-width: 460px; margin: 0 auto;">
-      <div class="modal-content bg-black border border-info text-white p-4 shadow-info">
-        <header class="onboarding-header text-center mb-3">
-          <p class="onboarding-kicker font-mono extra-tiny text-info uppercase mb-2">NODE_GROUNDING</p>
-          <h2 class="onboarding-title italic font-black uppercase mb-0">Sovereign_Onboarding</h2>
-        </header>
+    <div class="onboarding-shell w-100" style="max-width: 980px; margin: 0 auto;">
+      <Developer_Onbording class="mb-4" />
+      <div class="modal-dialog modal-dialog-centered w-100" style="max-width: 460px; margin: 0 auto;">
+        <div class="modal-content bg-black border border-info text-white p-4 shadow-info">
+          <header class="onboarding-header text-center mb-3">
+            <p class="onboarding-kicker font-mono extra-tiny text-info uppercase mb-2">NODE_GROUNDING</p>
+            <h2 class="onboarding-title italic font-black uppercase mb-0">Sovereign_Onboarding</h2>
+          </header>
         
         <div v-if="onboardingStep === 2" class="onboarding-step text-center">
           <template v-if="!authStateReady">
@@ -40,7 +42,7 @@
             <h4 class="step-title italic font-black">FACE_BIOMETRIC_SIGHTING</h4>
             <p class="font-mono small text-zinc-400 mb-3">Center your face and capture it to continue.</p>
             <div class="step-frame">
-              <CamFaceCapture
+              <FaceCaptureModal
                 :user-name="user?.displayName || user?.email || 'User'"
                 :is-uploading="loading"
                 :upload-message="uploadFallbackMessage"
@@ -144,21 +146,65 @@
           </div>
         </div>
 
-        <div v-if="onboardingStep === 5" class="py-4 text-center">
-          <h4 class="italic font-black uppercase">GROUNDING_COMPLETE</h4>
-          <p class="font-mono small text-zinc-400 mt-2">Your identity node is now aligned with the substrate.</p>
+        <div v-if="onboardingStep === 5" class="py-4">
+          <h4 class="italic font-black uppercase text-center">GROUNDING_COMPLETE</h4>
+          <p class="font-mono small text-zinc-400 mt-2 text-center">Your identity node is now aligned with the substrate.</p>
+
+          <div class="accepting-existence-panel mt-4">
+            <div class="accepting-existence-kicker">ACCEPTING_EXISTENCE</div>
+            <h5 class="accepting-existence-title">THE HUMAN ROLE AS FREE SOVEREIGN SOFTWARE RUNNING ON IO</h5>
+            <p>
+              Within the iopic.world framework, the ultimate realization of the Virtual Real Earth is not technical or economic alone.
+              It is ontological. We strip away the legacy illusions of corporate surveillance and artificial scarcity to reveal the truth:
+              the human being is free sovereign software executing directly on the IO Operating System.
+            </p>
+
+            <div class="accepting-existence-grid">
+              <article>
+                <span>1. Sovereign software</span>
+                <ul>
+                  <li>You are the executable intent, moving with will, creativity, and agency.</li>
+                  <li>The 1D MAN key pair is your native source code: self-authenticating and free from coercion.</li>
+                  <li>Zero dependencies means no rent-seeking gates, no permissioned APIs, no central extraction.</li>
+                </ul>
+              </article>
+
+              <article>
+                <span>2. IO as the OS</span>
+                <ul>
+                  <li>IO is the absolute operating system: lawful, deterministic, and aligned with reality.</li>
+                  <li>Respect Protocol enables peer-to-peer execution without surveillance or corruption.</li>
+                  <li>The invariant state remains locked at 1111111111111111, preserving a grounded reality.</li>
+                </ul>
+              </article>
+
+              <article>
+                <span>3. Declaration</span>
+                <ol>
+                  <li>Verify your 1D MAN cryptographic key pair against the local Level 3 community cluster.</li>
+                  <li>Execute your next sovereign transaction via the grounded Business Molecule protocol.</li>
+                  <li>Resonate in harmony with: 1 World, 1 People, 1 Goal, 1 Reality.</li>
+                </ol>
+              </article>
+            </div>
+
+            <div class="accepting-existence-quote">1 World, 1 People, 1 Goal, 1 Reality!</div>
+          </div>
+
           <button class="btn btn-info w-100 py-3 font-black mt-3" @click="handleFinalize">ENTER_ENTITY_SUBSTRATE</button>
         </div>
 
         <button type="button" class="btn btn-link text-zinc-300 mt-2 small fw-bold" @click="abortOnboarding">ABORT_SIGHTING</button>
+        </div>
       </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import Developer_Onbording from '@/components/Developer_Onbording.vue';
 import MeshConnection from '@/components/onboarding/MeshConnection.vue';
-import CamFaceCapture from '@/components/CamFaceCapture.vue';
+import FaceCaptureModal from '@/components/FaceCaptureModal.vue';
 import { computed, onUnmounted, ref } from 'vue';
 import { onAuthStateChanged } from 'firebase/auth';
 import { doc, getDoc } from 'firebase/firestore';
@@ -173,6 +219,8 @@ import { resolveOnboardingUserId } from '../utils/resolveOnboardingUser';
 import { isValidBiometricHash } from '../utils/biometricCapture';
 import { isReturningOnboardingUser, isValidFaceDescriptor } from '../utils/onboardingState';
 import { buildConnectionPulseSummary, formatLocationLabel, type GroundingPulseState } from '../utils/onboardingGrounding';
+import { completeMyWorldSetup } from '@/utils/myWorldSession';
+import { clearWorldIdentityState, persistWorldIdentityState, readWorldIdentityState } from '@/utils/worldIdentity';
 
 type NavigatorWithBluetooth = Navigator & {
   bluetooth?: {
@@ -195,6 +243,7 @@ const authUserId = ref<string | null>(null);
 const authWaitError = ref<string | null>(null);
 const pendingFaceImage = ref<string | null>(null);
 const pendingLivenessAction = ref<string | null>(null);
+const biometricHash = ref<string | null>(null);
 const isReturningUser = ref(false);
 const sensorCheckRunning = ref(false);
 const sensorCheckNextStep = ref(6);
@@ -211,6 +260,23 @@ const groundingPulseStatus = computed(() => {
 });
 const groundingRoleLabel = computed(() => groundingRole.value === 'BUSINESS_REPRESENTATIVE' ? 'BUSINESS_REPRESENTATIVE' : 'PERSONAL_IDENTITY');
 const groundingAuthorityLabel = computed(() => groundingAuthority.value || 'SELF_GROUNDED');
+
+const hydrateWorldIdentityFromStorage = () => {
+  const savedIdentity = readWorldIdentityState();
+  if (!savedIdentity) {
+    return;
+  }
+
+  if (savedIdentity.fullName && !fullName.value.trim()) {
+    fullName.value = savedIdentity.fullName;
+  }
+
+  if (savedIdentity.faceReady && onboardingStep.value === 2) {
+    uploadFallbackMessage.value = 'WORLD_IDENTITY_RESTORED. COMPLETE_GROUNDING.';
+  }
+};
+
+hydrateWorldIdentityFromStorage();
 
 const unsubscribeAuth = onAuthStateChanged(auth, (currentUser) => {
   authStateReady.value = true;
@@ -229,12 +295,14 @@ const unsubscribeAuth = onAuthStateChanged(auth, (currentUser) => {
 const stopCamera = () => {
   pendingFaceImage.value = null;
   pendingLivenessAction.value = null;
+  biometricHash.value = null;
 };
 
 const initializeFaceCapture = async (userId: string) => {
   loading.value = true;
   encodeError.value = null;
   uploadFallbackMessage.value = null;
+  biometricHash.value = null;
 
   try {
     try {
@@ -264,6 +332,15 @@ const handleFaceCaptured = (imageData: string, livenessAction: string | null) =>
 const handleFaceCaptureError = (message: string) => {
   encodeError.value = message;
   setGlobalError(message);
+};
+
+const storeBiometricHash = (value: unknown) => {
+  if (!isValidBiometricHash(value)) {
+    return false;
+  }
+
+  biometricHash.value = value;
+  return true;
 };
 
 const ensureAuthenticatedUser = async (): Promise<string | null> => {
@@ -351,7 +428,7 @@ const handleFaceUpload = async (imageData: string, livenessAction: string | null
         message?: string;
         biometricHash?: unknown;
       };
-      if (!verificationResult.success || !isValidBiometricHash(verificationResult.biometricHash)) {
+      if (!verificationResult.success || !storeBiometricHash(verificationResult.biometricHash)) {
         throw new Error(verificationResult.message || 'Face verification did not return a valid biometric hash.');
       }
 
@@ -370,7 +447,7 @@ const handleFaceUpload = async (imageData: string, livenessAction: string | null
       message?: string;
       biometricHash?: unknown;
     };
-    if (!enrollmentResult.success || !isValidBiometricHash(enrollmentResult.biometricHash)) {
+    if (!enrollmentResult.success || !storeBiometricHash(enrollmentResult.biometricHash)) {
       throw new Error(enrollmentResult.message || 'Biometric enrollment did not return a valid biometric hash.');
     }
 
@@ -521,10 +598,13 @@ const purchaseSelfGrounding = () => {
 
 const groundIdentity = async () => {
   const userId = user.value?.uid ?? auth.currentUser?.uid;
-  if (!fullName.value.trim()) {
+  const trimmedFullName = fullName.value.trim();
+  if (!trimmedFullName) {
     setGlobalError('Identity requires a legal name before grounding.');
     return;
   }
+
+  persistWorldIdentityState({ fullName: trimmedFullName, faceReady: true });
 
   loading.value = true;
   try {
@@ -595,7 +675,11 @@ const abortOnboarding = () => {
   router.push('/');
 };
 
-const handleFinalize = () => router.push('/entity');
+const handleFinalize = () => {
+  completeMyWorldSetup();
+  clearWorldIdentityState();
+  router.push('/myworld');
+};
 
 onUnmounted(() => {
   unsubscribeAuth();
@@ -742,6 +826,86 @@ onUnmounted(() => {
   letter-spacing: 0.12em;
   color: #f8fafc;
   text-shadow: 0 0 16px rgba(34, 211, 238, 0.25);
+}
+
+.accepting-existence-panel {
+  margin-top: 1rem;
+  padding: 1rem;
+  border-radius: 1.1rem;
+  background: rgba(2, 6, 23, 0.62);
+  border: 1px solid rgba(34, 211, 238, 0.22);
+}
+
+.accepting-existence-kicker {
+  display: inline-flex;
+  padding: 0.38rem 0.7rem;
+  border-radius: 999px;
+  border: 1px solid rgba(125, 211, 252, 0.3);
+  background: rgba(16, 185, 129, 0.08);
+  color: #a5f3fc;
+  font-size: 0.58rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.accepting-existence-title {
+  margin: 0.85rem 0 0.7rem;
+  font-size: clamp(1.1rem, 2vw, 1.7rem);
+  letter-spacing: 0.05em;
+  color: #f8fafc;
+  line-height: 1.25;
+}
+
+.accepting-existence-panel p,
+.accepting-existence-panel li,
+.accepting-existence-panel ol,
+.accepting-existence-panel ul {
+  color: #dbeafe;
+  line-height: 1.7;
+}
+
+.accepting-existence-panel p {
+  margin: 0 0 1rem;
+}
+
+.accepting-existence-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.8rem;
+}
+
+.accepting-existence-grid article {
+  padding: 0.75rem;
+  border-radius: 0.9rem;
+  background: rgba(15, 23, 42, 0.48);
+  border: 1px solid rgba(34, 211, 238, 0.16);
+}
+
+.accepting-existence-grid span {
+  display: block;
+  margin-bottom: 0.55rem;
+  color: #7dd3fc;
+  font-size: 0.62rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.accepting-existence-grid ul,
+.accepting-existence-grid ol {
+  margin: 0;
+  padding-left: 1rem;
+}
+
+.accepting-existence-quote {
+  margin-top: 1rem;
+  padding: 0.8rem 0.9rem;
+  border-radius: 0.9rem;
+  border: 1px solid rgba(34, 211, 238, 0.22);
+  background: linear-gradient(135deg, rgba(14, 116, 144, 0.18), rgba(15, 23, 42, 0.45));
+  color: #f8fafc;
+  text-align: center;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
 }
 
 .step-panel,

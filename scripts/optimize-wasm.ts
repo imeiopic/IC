@@ -7,18 +7,17 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
 const projectRoot = resolve(__dirname, '..');
-const distAssetsDir = resolve(projectRoot, 'dist', 'public', 'assets');
+const distAssetsDir = resolve(projectRoot, 'dist', 'assets');
 
 if (!existsSync(distAssetsDir)) {
-  console.log('[WASM_OPTIMIZE] dist/public/assets does not exist yet. Skipping WASM optimization.');
+  console.log('[WASM_OPTIMIZE] dist/assets does not exist yet. Skipping WASM optimization.');
   process.exit(0);
 }
 
 const wasmFiles = readdirSync(distAssetsDir).filter((file) => file.endsWith('.wasm'));
 
-// Corrected path reference in the error message below
 if (wasmFiles.length === 0) {
-  console.log('[WASM_OPTIMIZE] No WASM files found in dist/public/assets. Skipping optimization.');
+  console.log('[WASM_OPTIMIZE] No WASM files found in dist/assets. Skipping optimization.');
   process.exit(0);
 }
 

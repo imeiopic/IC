@@ -1,35 +1,74 @@
 import { defineStore } from 'pinia';
 import { ref, computed, watch } from 'vue';
-import { loadStripe } from '@stripe/stripe-js';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { useMeshStore, MutationTypes } from '@/stores/meshStore';
 import { ledgerStream } from '@/services/LedgerStreamService';
+
+export type LinkedBankAccount = {
+  id: string;
+  name: string;
+  status: string;
+  sessionId?: string;
+  accountId?: string;
+  balance?: number;
+};
+
+export type BankTransferHistoryEntry = {
+  id: string;
+  direction: string;
+  from: string;
+  to: string;
+  amount: number;
+  timestamp: string;
+};
+
+const readPersistedNumber = (key: string, fallback: number) => {
+  try {
+    const storedValue = localStorage.getItem(key);
+    if (storedValue === null) return fallback;
+    const parsed = Number(storedValue);
+    return Number.isFinite(parsed) ? parsed : fallback;
+  } catch {
+    return fallback;
+  }
+};
+
+const readPersistedTransferHistory = () => {
+  try {
+    const storedValue = localStorage.getItem('io_bank_transfer_history');
+    if (!storedValue) return [] as BankTransferHistoryEntry[];
+    const parsed = JSON.parse(storedValue);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [] as BankTransferHistoryEntry[];
+  }
+};
 
 export const useBankLinkingStore = defineStore('bankLinking', () => {
   const mesh = useMeshStore();
 
   // State
-  let initialBanks = [];
+  let initialBanks: LinkedBankAccount[] = [];
   try {
     const storedBanks = localStorage.getItem('io_linked_banks');
     if (storedBanks) {
-      initialBanks = JSON.parse(storedBanks);
+      initialBanks = JSON.parse(storedBanks).map((bank: Partial<LinkedBankAccount>) => ({
+        ...bank,
+        balance: Number(bank.balance ?? 0),
+      }));
     }
   } catch (e) {
     console.error('Failed to parse linked banks from local storage', e);
   }
 
-  const linkedBanks =
-    ref<{ id: string; name: string; status: string; sessionId?: string; accountId?: string }[]>(
-      initialBanks
-    );
+  const linkedBanks = ref<LinkedBankAccount[]>(initialBanks);
   const isBankLinkingInProgress = ref(false);
   const bankLinkingError = ref<string | null>(null);
   const bankLinkingSuccess = ref<string | null>(null);
   const tierColor = ref('#00e5ff');
-  const iowbBalance = ref(0);
+  const iowbBalance = ref(readPersistedNumber('io_iowb_balance', 2500));
+  const transferHistory = ref<BankTransferHistoryEntry[]>(readPersistedTransferHistory());
 
-  // Persist state changes to local storage
   watch(
     linkedBanks,
     (newBanks) => {
@@ -38,72 +77,57 @@ export const useBankLinkingStore = defineStore('bankLinking', () => {
     { deep: true }
   );
 
+  watch(
+    iowbBalance,
+    (newBalance) => {
+      localStorage.setItem('io_iowb_balance', String(newBalance));
+    },
+    { deep: true }
+  );
+
+  watch(
+    transferHistory,
+    (newHistory) => {
+      localStorage.setItem('io_bank_transfer_history', JSON.stringify(newHistory));
+    },
+    { deep: true }
+  );
+
   // Getters
   const isBankLinked = computed(() => linkedBanks.value.length > 0);
 
   // Actions
-  const initiateBankLink = async (bankDetails: { id: string; name: string }) => {
+  const initiateBankLink = async (
+    bankDetails: { id: string; name: string; balance?: number },
+    userId?: string
+  ) => {
     isBankLinkingInProgress.value = true;
     bankLinkingError.value = null;
 
     try {
-      // Check if the bank is already linked
-      const isAlreadyLinked = linkedBanks.value.some((bank) => bank.id === bankDetails.id);
-      if (isAlreadyLinked) {
-        throw new Error(`${bankDetails.name} is already linked to your account.`);
+      const resolvedUserId = userId || (typeof window !== 'undefined' ? localStorage.getItem('lastUserId') : null);
+      if (resolvedUserId) {
+        // Local bookkeeping is intentionally lightweight: bank links are direct-transfer anchors, not Stripe sessions.
       }
 
-      // 1. Fetch the Client Secret from the Cloud Function
-      const functions = getFunctions();
-      const createFinancialSession = httpsCallable(functions, 'createFinancialSession');
-      const result: any = await createFinancialSession();
+      const sessionId = `direct-bank-${Date.now()}`;
+      const accountId = `acct_${bankDetails.id}_${Date.now()}`;
 
-      if (!result.data.success) {
-        throw new Error(result.data.message || 'Failed to initialize financial session.');
-      }
-
-      // 2. Initialize the Stripe Handshake
-      const stripe = await loadStripe(import.meta.env.VITE_STRIPE_PUBLIC_KEY);
-      if (!stripe) throw new Error('Stripe SDK failed to load.');
-
-      const stripeResult = await stripe.collectFinancialConnectionsAccounts({
-        clientSecret: result.data.clientSecret,
-      });
-
-      if ('error' in stripeResult && stripeResult.error) {
-        throw new Error(stripeResult.error.message);
-      }
-
-      const session = stripeResult.session ?? stripeResult.financialConnectionsSession;
-      if (!session) {
-        throw new Error('Stripe did not return a financial connections session.');
-      }
-
-      // 3. Verify and Securely Save the Connection via Backend
-      const verifyFinancialSession = httpsCallable(functions, 'verifyFinancialSession');
-      const verifyResult: any = await verifyFinancialSession({
-        sessionId: session.id,
-        bankDetails: { id: bankDetails.id, name: bankDetails.name },
-      });
-
-      if (!verifyResult.data.success) {
-        throw new Error(verifyResult.data.message || 'Failed to verify secure connection.');
-      }
-
-      // 4. Complete the Grounding Locally
+      linkedBanks.value = linkedBanks.value.filter((bank) => bank.id !== bankDetails.id);
       linkedBanks.value.push({
         ...bankDetails,
+        balance: Number(bankDetails.balance ?? 2500),
         status: 'active',
-        sessionId: session.id,
-        accountId: verifyResult.data.accountId,
+        sessionId,
+        accountId,
       });
 
       try {
         ledgerStream.broadcast(MutationTypes.BANK_CONNECTION_ESTABLISHED, {
           bankId: bankDetails.id,
           bankName: bankDetails.name,
-          accountId: verifyResult.data.accountId,
-          sessionId: session.id,
+          accountId,
+          sessionId,
         });
       } catch (ledgerError) {
         console.warn('[BANK_LINK_LEDGER_SYNC_FALLBACK]', ledgerError);
@@ -114,27 +138,20 @@ export const useBankLinkingStore = defineStore('bankLinking', () => {
         payload: {
           bankId: bankDetails.id,
           bankName: bankDetails.name,
-          accountId: verifyResult.data.accountId,
-          sessionId: session.id,
+          accountId,
+          sessionId,
         },
         sequenceId: Date.now(),
         targetThread: mesh.activeThreads,
         timestamp: Date.now(),
       });
 
-      bankLinkingSuccess.value = `${bankDetails.name} linked successfully.`;
+      setBankLinkingSuccess(`${bankDetails.name} linked for direct bank transfer.`);
     } catch (err: any) {
-      bankLinkingError.value = err.message || 'Failed to establish a secure link with the bank.';
+      setBankLinkingError(err.message || 'Failed to establish a direct bank link.');
     } finally {
       isBankLinkingInProgress.value = false;
     }
-  };
-
-  const initiateStripeFinancialLink = async (
-    _userId: string,
-    bankDetails: { id: string; name: string }
-  ) => {
-    return initiateBankLink(bankDetails);
   };
 
   const removeBankLink = async (bankId: string) => {
@@ -164,6 +181,13 @@ export const useBankLinkingStore = defineStore('bankLinking', () => {
     }
   };
 
+  const setBankLinkingSuccess = (msg: string | null) => {
+    bankLinkingSuccess.value = msg;
+    if (msg) {
+      bankLinkingError.value = null;
+    }
+  };
+
   const setBankLinkingError = (msg: string | null) => {
     bankLinkingError.value = msg;
     if (msg) {
@@ -179,12 +203,25 @@ export const useBankLinkingStore = defineStore('bankLinking', () => {
     // Implementation for syncing status with backend
   };
 
+  const setIOWBBalance = (balance: number) => {
+    iowbBalance.value = Number.isFinite(balance) ? balance : 0;
+  };
+
+  const recordTransfer = (entry: BankTransferHistoryEntry) => {
+    transferHistory.value = [entry, ...transferHistory.value].slice(0, 6);
+  };
+
+  const clearTransferHistory = () => {
+    transferHistory.value = [];
+  };
+
   const resetBankLinkingState = () => {
     linkedBanks.value = [];
     bankLinkingError.value = null;
     bankLinkingSuccess.value = null;
     isBankLinkingInProgress.value = false;
     iowbBalance.value = 0;
+    transferHistory.value = [];
   };
 
   return {
@@ -195,10 +232,14 @@ export const useBankLinkingStore = defineStore('bankLinking', () => {
     isBankLinked,
     tierColor,
     iowbBalance,
+    transferHistory,
     initiateBankLink,
-    initiateStripeFinancialLink,
     removeBankLink,
     setBankLinkingError,
+    setBankLinkingSuccess,
+    setIOWBBalance,
+    recordTransfer,
+    clearTransferHistory,
     handleBankLinkExit,
     fetchBankLinkingStatus,
     resetBankLinkingState,

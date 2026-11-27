@@ -63,6 +63,52 @@
           </div>
         </div>
 
+        <div class="pricing-block">
+          <div class="section-title">Entry model and platform cost</div>
+
+          <div class="field-grid compact">
+            <label>
+              <span>Entry model</span>
+              <select v-model="entryModel">
+                <option value="one-time">One-time access</option>
+                <option value="monthly">Recurring monthly</option>
+                <option value="tiered">Tiered access</option>
+              </select>
+            </label>
+
+            <label>
+              <span>Entry fee (USD)</span>
+              <input v-model.number="entryFee" type="number" min="0" step="5" />
+            </label>
+          </div>
+
+          <div class="field-grid compact">
+            <label>
+              <span>Platform model</span>
+              <select v-model="platformModel">
+                <option value="flat-rate">Flat-rate subscription</option>
+                <option value="per-member">Per-member pricing</option>
+                <option value="transaction">Transactional split</option>
+              </select>
+            </label>
+
+            <label v-if="platformModel === 'flat-rate'">
+              <span>Monthly platform cost</span>
+              <input v-model.number="platformFeeMonthly" type="number" min="0" step="5" />
+            </label>
+
+            <label v-else-if="platformModel === 'per-member'">
+              <span>Per-member platform fee</span>
+              <input v-model.number="platformFeePerMember" type="number" min="0" step="0.5" />
+            </label>
+
+            <label v-else>
+              <span>Platform take %</span>
+              <input v-model.number="platformTakePercent" type="number" min="0" max="100" step="0.5" />
+            </label>
+          </div>
+        </div>
+
         <div class="logo-dropzone" @dragover.prevent @dragenter.prevent="isDragging = true" @dragleave.prevent="isDragging = false" @drop.prevent="handleDrop">
           <input ref="fileInput" type="file" accept="image/*" class="hidden-input" @change="handleFileSelect" />
           <div class="dropzone-inner" :class="{ active: isDragging }">
@@ -98,6 +144,29 @@
           <strong>{{ fundingMode === 'grounding' ? 'Grounding' : 'Invitee' }}</strong>
         </div>
 
+        <div class="economics-box">
+          <div class="economics-row">
+            <span>Entry model</span>
+            <strong>{{ entryModelLabel }}</strong>
+          </div>
+          <div class="economics-row">
+            <span>Entry fee</span>
+            <strong>{{ formatCurrency(entryFee) }}</strong>
+          </div>
+          <div class="economics-row">
+            <span>Platform fee</span>
+            <strong>{{ formatCurrency(economics.platformFee) }}</strong>
+          </div>
+          <div class="economics-row">
+            <span>Processing fee</span>
+            <strong>{{ formatCurrency(economics.paymentProcessingFee) }}</strong>
+          </div>
+          <div class="economics-row highlight">
+            <span>Net per member</span>
+            <strong>{{ formatCurrency(economics.netRevenuePerMember) }}</strong>
+          </div>
+        </div>
+
         <button class="primary-button" @click="submitGroup">CREATE_GROUP</button>
       </aside>
     </div>
@@ -107,7 +176,17 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { useRouter } from 'vue-router';
-import { createGroupRecord, getGroundingFee, readMyGroups, writeMyGroups, type GroupFundingMode, type GroupPrivacy } from '@/utils/myGroups';
+import {
+  calculateGroupEconomics,
+  createGroupRecord,
+  getGroundingFee,
+  readMyGroups,
+  writeMyGroups,
+  type GroupEntryModel,
+  type GroupFundingMode,
+  type GroupPlatformModel,
+  type GroupPrivacy,
+} from '@/utils/myGroups';
 
 const router = useRouter();
 const fileInput = ref<HTMLInputElement | null>(null);
@@ -117,10 +196,39 @@ const category = ref('community');
 const privacy = ref<GroupPrivacy>('invite-only');
 const memberCount = ref(12);
 const fundingMode = ref<GroupFundingMode>('grounding');
+const entryModel = ref<GroupEntryModel>('one-time');
+const platformModel = ref<GroupPlatformModel>('transaction');
+const entryFee = ref(120);
+const platformFeeMonthly = ref(20);
+const platformFeePerMember = ref(2);
+const platformTakePercent = ref(3);
 const logoPreview = ref<string | null>(null);
 const isDragging = ref(false);
 
 const groundingQuote = computed(() => getGroundingFee(memberCount.value));
+const entryModelLabel = computed(() => {
+  const labels = {
+    'one-time': 'One-time access',
+    monthly: 'Recurring monthly',
+    tiered: 'Tiered access',
+  } as const;
+
+  return labels[entryModel.value];
+});
+
+const economics = computed(() =>
+  calculateGroupEconomics({
+    entryFee: entryFee.value,
+    members: memberCount.value,
+    entryModel: entryModel.value,
+    platformModel: platformModel.value,
+    platformFeeMonthly: platformFeeMonthly.value,
+    platformFeePerMember: platformFeePerMember.value,
+    platformTakePercent: platformTakePercent.value,
+  }),
+);
+
+const formatCurrency = (value: number) => `$${new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(value)}`;
 
 const readFile = (file: File | undefined) => {
   if (!file || !file.type.startsWith('image/')) {
@@ -158,6 +266,12 @@ const submitGroup = () => {
     privacy: privacy.value,
     fundingMode: fundingMode.value,
     members: Math.max(1, memberCount.value),
+    entryFee: Math.max(0, entryFee.value),
+    entryModel: entryModel.value,
+    platformModel: platformModel.value,
+    platformFeeMonthly: Math.max(0, platformFeeMonthly.value),
+    platformFeePerMember: Math.max(0, platformFeePerMember.value),
+    platformTakePercent: Math.max(0, platformTakePercent.value),
     status: 'active',
     logoData: logoPreview.value,
   });
@@ -259,8 +373,13 @@ textarea {
   min-height: 110px;
 }
 
-.payment-block {
+.payment-block,
+.pricing-block {
   margin: 20px 0;
+}
+
+.pricing-block {
+  padding: 18px 0 4px;
 }
 
 .payment-options {
@@ -383,6 +502,35 @@ textarea {
   border-radius: 12px;
   background: rgba(15, 23, 42, 0.7);
   border: 1px solid rgba(125, 211, 252, 0.1);
+}
+
+.economics-box {
+  display: grid;
+  gap: 10px;
+  margin: 18px 0;
+  padding: 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(125, 211, 252, 0.12);
+  background: rgba(8, 15, 25, 0.8);
+}
+
+.economics-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+  color: #dbeafe;
+  font-size: 0.82rem;
+}
+
+.economics-row strong {
+  color: #ecfeff;
+}
+
+.economics-row.highlight {
+  padding-top: 8px;
+  border-top: 1px solid rgba(125, 211, 252, 0.16);
+  color: #a7f3d0;
 }
 
 .primary-button,

@@ -21,15 +21,14 @@
     </div>
     
     <div class="google-container" style="margin-top: 2rem; text-align: center;">
-        <div style="margin-bottom: 0.5rem; font-weight: 500;">Log in with Google</div>
-        <button type="button" class="google-btn" @click="googleSignup" style="margin-bottom: 1rem;display:flex;align-items:center;justify-content:center;gap:0.5rem;">
+      <div style="margin-bottom: 0.5rem; font-weight: 500;">Continue with a provider</div>
+      <button type="button" class="google-btn" @click="continueWithProvider('google')" style="margin-bottom: 1rem;display:flex;align-items:center;justify-content:center;gap:0.5rem;">
           <img src="../assets/images/google.png" alt="Google" style="width:20px;height:20px;vertical-align:middle;" />
-          Log in with Google
+        Continue with Google
         </button>
-        <div style="margin-bottom: 0.5rem; font-weight: 500;">Sign up with Google</div>
-        <button type="button" class="google-btn" @click="googleSignup" style="display:flex;align-items:center;justify-content:center;gap:0.5rem;">
-          <img src="../assets/images/google.png" alt="Google" style="width:20px;height:20px;vertical-align:middle;" />
-          Sign up with Google
+      <button type="button" class="google-btn apple-btn" @click="continueWithProvider('apple')" style="display:flex;align-items:center;justify-content:center;gap:0.5rem;">
+        <span aria-hidden="true" style="font-size: 1.25rem; line-height: 1;"></span>
+        Continue with Apple
         </button>
       </div>
   </div>
@@ -39,10 +38,12 @@
 /// <reference path="../firebase.js.d.ts" />
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { getAuth, signInWithEmailAndPassword, GoogleAuthProvider, signInWithPopup } from 'firebase/auth'
+import { getAuth, signInWithEmailAndPassword, GoogleAuthProvider, OAuthProvider, signInWithPopup, signInWithRedirect } from 'firebase/auth'
 import { app } from '../firebase'
 import { useAuth } from '@/composables/useAuth'
 import { grantMyWorldAccess } from '@/utils/myWorldSession'
+import { getImeAuthEmail, IME_AUTH_PASSWORD } from '@/utils/imeAuth'
+import { getProviderLabel, storePendingProviderAuth } from '@/utils/providerPendingAuth'
 import FaceEntry from './FaceEntry.vue'
 const router = useRouter()
 const isImeRoute = computed(() => router.currentRoute.value.path.startsWith('/ime'))
@@ -64,25 +65,50 @@ const postLoginPath = () => {
   return '/'
 }
 
-const googleSignup = async () => {
+const continueWithProvider = async (providerType: 'google' | 'apple') => {
   error.value = ''
+  const auth = getAuth(app)
+  const provider = providerType === 'google' ? new GoogleAuthProvider() : new OAuthProvider('apple.com')
+
   try {
-    const auth = getAuth(app)
-    const provider = new GoogleAuthProvider()
-    await signInWithPopup(auth, provider)
+    provider.setCustomParameters({
+      prompt: providerType === 'google' ? 'select_account' : 'consent',
+    })
+
+    const result = await signInWithPopup(auth, provider)
+    storePendingProviderAuth(providerType, result.user)
+
+    const label = getProviderLabel(providerType)
+    faceLoginMessage.value = `${label} sign-in is active, but biometric verification remains pending until your face hash is confirmed.`
+    faceLoginMessageType.value = 'info'
+
     router.push({ path: postLoginPath() })
   } catch (e: any) {
-    error.value = e.message
+    const isPopupBlocked = e?.code === 'auth/popup-blocked' || e?.code === 'auth/cancelled-popup-request';
+
+    if (isPopupBlocked && providerType === 'google') {
+      try {
+        await signInWithRedirect(auth, provider)
+        return
+      } catch (redirectError: any) {
+        error.value = redirectError?.message || 'Google sign-in was blocked by the browser and redirect sign-in also failed.'
+        return
+      }
+    }
+
+    error.value = e?.message || `${getProviderLabel(providerType)} sign-in failed.`
   }
 }
-const email = ref(isImeRoute.value ? 'imeiopic@gmail.com' : '')
-const password = ref(isImeRoute.value ? 'ime-dashboard-2026' : '')
+
+const googleSignup = async () => continueWithProvider('google')
+const email = ref(isImeRoute.value ? getImeAuthEmail() : '')
+const password = ref(isImeRoute.value ? IME_AUTH_PASSWORD : '')
 const error = ref('')
 const faceLoginMessage = ref('')
 const faceLoginMessageType = ref('info')
 
 const handleFaceLoginSuccess = () => {
-  faceLoginMessage.value = 'Face login successful. Opening the mesh.'
+  faceLoginMessage.value = 'Face login successful. Opening the VRE.'
   faceLoginMessageType.value = 'success'
   router.push({ path: postLoginPath() })
 }
@@ -158,6 +184,9 @@ button {
   font-size: 1rem;
   cursor: pointer;
   margin-top: 1rem;
+}
+.apple-btn {
+  background: #111827;
 }
 .face-login-panel {
   margin-top: 1.5rem;

@@ -98,7 +98,6 @@ import { ref, shallowRef, computed } from 'vue';
 import { storeToRefs } from 'pinia';
 
 // Importing the Complete Symmetrical Core Substrate Array
-import ZoomEarthToMeSubstrate from './ZoomEarthToMe.vue';
 import SynchronizeSubstrate from './Synchronize.vue';
 import HarmonizeSubstrate from './Harmonize.vue';
 import ChoreographSubstrate from './Choreograph.vue';
@@ -114,18 +113,11 @@ import { useCriticalErrorStore } from '../stores/criticalErrorStore';
 const criticalErrorStore = useCriticalErrorStore();
 const { isCriticalErrorActive } = storeToRefs(criticalErrorStore); // Use storeToRefs for reactivity
 
-// Set default viewport view to the spatial tracking interface
-const activeSubstrate = shallowRef(ZoomEarthToMeSubstrate);
+// Set default viewport view to the synchronous interface
+const activeSubstrate = shallowRef(SynchronizeSubstrate);
 
 // Registering the 16-Thread Bus Tabs Metadata Mapping
 const threadTabs = ref([
-  {
-    id: 1,
-    binary: '0100',
-    thread: 'SPACE',
-    label: 'ZoomEarthToMe.vue',
-    component: ZoomEarthToMeSubstrate as any
-  },
   {
     id: 2,
     binary: '0011',

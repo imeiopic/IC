@@ -18,12 +18,44 @@ type RuntimeGuardConsole = typeof console & {
   __BROWSER_RUNTIME_GUARD_INSTALLED?: boolean;
 };
 
+export const BROWSER_ENVIRONMENT_NOISE_PATTERN = /Unchecked runtime\.lastError|message port closed before a response was received|Could not establish connection|Receiving end does not exist|Host is not supported|Host is not valid or supported|Host is not in insights whitelist|Host validation failed|Re-entrant handleLifecycle|FeatureLifecycle|sentence-player|service worker navigation preload request was cancelled|preloadResponse|App Check is disabled because VITE_APP_CHECK_SITE_KEY is unset or stale|VITE_APP_CHECK_SITE_KEY is unset or stale/i;
+
+function getErrorMessage(error: unknown): string | undefined {
+  if (typeof error === 'string') {
+    return error;
+  }
+
+  if (error instanceof Error) {
+    return error.message;
+  }
+
+  if (error && typeof error === 'object') {
+    if ('message' in error && typeof (error as { message?: unknown }).message === 'string') {
+      return (error as { message: string }).message;
+    }
+
+    if ('cause' in error && error.cause && typeof error.cause === 'object') {
+      const nestedMessage = getErrorMessage((error as { cause?: unknown }).cause);
+      if (nestedMessage) {
+        return nestedMessage;
+      }
+    }
+  }
+
+  return undefined;
+}
+
+export function isSuppressedBrowserRuntimeError(error: unknown): boolean {
+  const message = getErrorMessage(error);
+  return typeof message === 'string' && isSuppressedRuntimeWarning(message);
+}
+
 function isSuppressedRuntimeWarning(message: unknown): boolean {
   if (typeof message !== 'string') {
     return false;
   }
 
-  return /Unchecked runtime\.lastError|message port closed before a response was received|Could not establish connection|Receiving end does not exist|Host is not supported|Host is not valid or supported|Host is not in insights whitelist|Host validation failed|Re-entrant handleLifecycle|FeatureLifecycle|sentence-player/i.test(message);
+  return BROWSER_ENVIRONMENT_NOISE_PATTERN.test(message);
 }
 
 function getRuntimeLastError(): { message?: string } | null {
@@ -48,8 +80,8 @@ function wrapMessageMethod<T extends object>(target: T, methodName: keyof T, run
       const maybePromise = originalMethod(...args);
       if (maybePromise && typeof (maybePromise as Promise<unknown>).catch === 'function') {
         return (maybePromise as Promise<unknown>).catch((error: unknown) => {
-          const message = error instanceof Error ? error.message : String(error);
-          if (/Could not establish connection|message port closed before a response was received|Receiving end does not exist|Host is not supported|Host is not valid or supported|Host is not in insights whitelist|Host validation failed|Re-entrant handleLifecycle|FeatureLifecycle|sentence-player/i.test(message)) {
+          const message = getErrorMessage(error) ?? String(error);
+          if (BROWSER_ENVIRONMENT_NOISE_PATTERN.test(message)) {
             return undefined;
           }
           throw error;
@@ -130,18 +162,38 @@ export function installChromeRuntimeErrorGuard(): void {
     return;
   }
 
+  const suppressBrowserEvent = (event: Event | PromiseRejectionEvent): void => {
+    const error = event instanceof ErrorEvent ? event.error : (event as PromiseRejectionEvent).reason;
+    if (!isSuppressedBrowserRuntimeError(error)) {
+      return;
+    }
+
+    event.preventDefault();
+    if (typeof (event as Event & { stopImmediatePropagation?: () => void }).stopImmediatePropagation === 'function') {
+      (event as Event & { stopImmediatePropagation?: () => void }).stopImmediatePropagation?.();
+    }
+  };
+
+  const eventTarget = typeof window !== 'undefined' ? window : typeof self !== 'undefined' ? self : undefined;
+  if (!eventTarget || typeof eventTarget.addEventListener !== 'function') {
+    return;
+  }
+
+  eventTarget.addEventListener('error', suppressBrowserEvent, { capture: true });
+  eventTarget.addEventListener('unhandledrejection', suppressBrowserEvent, { capture: true });
+
   let activeWarn = console.warn.bind(console);
   let activeError = console.error.bind(console);
 
   const guardedWarn = ((...args: unknown[]) => {
-    if (args.some(isSuppressedRuntimeWarning)) {
+    if (args.some((arg) => isSuppressedBrowserRuntimeError(arg))) {
       return;
     }
     return activeWarn(...args);
   }) as typeof console.warn;
 
   const guardedError = ((...args: unknown[]) => {
-    if (args.some(isSuppressedRuntimeWarning)) {
+    if (args.some((arg) => isSuppressedBrowserRuntimeError(arg))) {
       return;
     }
     return activeError(...args);

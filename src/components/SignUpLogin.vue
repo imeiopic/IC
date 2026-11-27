@@ -12,8 +12,8 @@
       </p>
       
       <div class="actions">
-        <router-link to="/login" class="auth-btn login">Log In</router-link>
         <router-link to="/signup" class="auth-btn signup">Sign Up</router-link>
+        <router-link to="/login" class="auth-btn login">Log In</router-link>
       </div>
 
       <div class="face-login-wrapper">
@@ -36,7 +36,7 @@ const faceLoginMessage = ref('');
 const faceLoginMessageType = ref('info');
 
 const handleFaceLoginSuccess = () => {
-  faceLoginMessage.value = 'Face login successful. Opening the mesh.';
+  faceLoginMessage.value = 'Face login successful. Opening the VRE.';
   faceLoginMessageType.value = 'success';
   router.push('/ime');
 };
@@ -184,12 +184,14 @@ const handleFaceLoginFailure = (message: string) => {
 
 .actions {
   display: flex;
+  flex-direction: column;
   gap: 1rem;
   justify-content: center;
   margin-bottom: 2rem;
 }
 
 .auth-btn {
+  display: block;
   padding: 0.8rem 2rem;
   border-radius: 8px;
   text-decoration: none;

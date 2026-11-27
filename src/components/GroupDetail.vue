@@ -93,7 +93,9 @@
         </div>
 
         <div class="action-stack">
-          <button class="primary-button" @click="markGroundingPaid">PAY_GROUNDING</button>
+          <button class="primary-button" :disabled="isPaying" @click="markGroundingPaid">
+            {{ isPaying ? 'PROCESSING...' : 'PAY_GROUNDING' }}
+          </button>
           <button class="secondary-button" @click="sendInvite">SEND_INVITE</button>
           <button class="danger-button" @click="removeGroup">REMOVE_GROUP</button>
         </div>
@@ -105,7 +107,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { getGroundingFee, readMyGroups, writeMyGroups, type MyGroup } from '@/utils/myGroups';
+import { getGroundingFee, initiateGroupEntryCheckout, readMyGroups, writeMyGroups, type MyGroup } from '@/utils/myGroups';
 
 const route = useRoute();
 const router = useRouter();
@@ -114,6 +116,7 @@ const groups = ref<MyGroup[]>(readMyGroups());
 const draft = ref<MyGroup | null>(null);
 const logoInput = ref<HTMLInputElement | null>(null);
 const isDragging = ref(false);
+const isPaying = ref(false);
 
 const groundingQuote = computed(() => getGroundingFee(draft.value?.members ?? 1));
 
@@ -182,17 +185,33 @@ const handleDrop = (event: DragEvent) => {
   handleFile(event.dataTransfer?.files?.[0]);
 };
 
-const markGroundingPaid = () => {
+const markGroundingPaid = async () => {
   if (!draft.value) {
     return;
   }
 
-  draft.value = {
+  const nextDraft = {
     ...draft.value,
     fundingMode: 'grounding',
     status: 'active',
   };
-  saveGroup();
+
+  draft.value = nextDraft;
+  groups.value = groups.value.map((group) => (group.id === nextDraft.id ? nextDraft : group));
+  writeMyGroups(groups.value);
+
+  isPaying.value = true;
+  try {
+    await initiateGroupEntryCheckout(nextDraft);
+  } catch (error) {
+    console.error('[GroupDetail] Entry checkout failed:', error);
+    draft.value = { ...nextDraft, status: 'draft', fundingMode: 'invitee' };
+    groups.value = groups.value.map((group) => (group.id === nextDraft.id ? draft.value! : group));
+    writeMyGroups(groups.value);
+    alert(error instanceof Error ? error.message : 'Group checkout failed.');
+  } finally {
+    isPaying.value = false;
+  }
 };
 
 const sendInvite = () => {

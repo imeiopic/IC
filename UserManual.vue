@@ -102,7 +102,7 @@
 </template>
 
 <script setup lang="ts">
-import userManualImage from '@/assets/images/io.png';
+import userManualImage from '@/assets/io.svg';
 </script>
 
 <style scoped>

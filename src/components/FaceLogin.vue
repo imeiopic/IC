@@ -8,6 +8,7 @@
         :is-uploading="isUploading"
         :upload-message="uploadMessage"
         @image-captured="handleImageCaptured"
+        @raw-face-image="handleRawFaceImage"
         @upload-request="handleUploadRequest"
         @error="handleCamCaptureError"
       />
@@ -53,6 +54,7 @@ import { ref, watch } from 'vue';
 import { useAuth } from '../useAuth';
 import CamFaceCapture from './CamFaceCapture.vue';
 import { biometricVerifyCallable, send2faCallable, verify2FaCallable } from '../firebase';
+import { isValidBiometricHash } from '../utils/biometricCapture';
 
 interface AuthUser {
   uid: string;
@@ -66,10 +68,12 @@ const emit = defineEmits(['login-success', 'login-failure']);
 const { user, authInitialized } = useAuth();
 
 const isVerified = ref(false);
+const biometricHash = ref<string | null>(null);
 const globalError = ref('');
 const isUploading = ref(false);
 const uploadMessage = ref<string | null>(null);
 const pendingImageData = ref<string | null>(null);
+const pendingBiometricHash = ref<string | null>(null);
 const pendingLivenessAction = ref<string | null>(null);
 
 // 2FA Fallback states
@@ -78,10 +82,15 @@ const twoFaCode = ref('');
 const isTwoFaVerifying = ref(false);
 const twoFaError = ref('');
 
-const handleImageCaptured = (imageData: string, livenessAction: string | null) => {
+const handleImageCaptured = (biometricHash: string, livenessAction: string | null) => {
+  pendingBiometricHash.value = biometricHash;
+  pendingLivenessAction.value = livenessAction;
+  console.log('FaceLogin: biometric hash captured and ready for verification.');
+};
+
+const handleRawFaceImage = (imageData: string, livenessAction: string | null) => {
   pendingImageData.value = imageData;
   pendingLivenessAction.value = livenessAction;
-  console.log('FaceLogin: Image captured and ready for upload.');
 };
 
 const handleUploadRequest = async (imageData: string, livenessAction: string | null) => {
@@ -127,9 +136,15 @@ const handleUploadRequest = async (imageData: string, livenessAction: string | n
       success: boolean;
       message?: string;
       biometricLoginStatus?: string;
+      biometricHash?: unknown;
     };
 
     if (result.success) {
+      if (!isValidBiometricHash(result.biometricHash)) {
+        throw new Error(result.message || 'Biometric verification succeeded but no valid hash was returned.');
+      }
+
+      biometricHash.value = result.biometricHash as string;
       isVerified.value = true;
       emit('login-success');
       return;
@@ -223,10 +238,12 @@ watch(
     if (!newUser) {
       // Reset all states if user logs out
       isVerified.value = false;
+      biometricHash.value = null;
       globalError.value = '';
       isUploading.value = false;
       uploadMessage.value = null;
       pendingImageData.value = null;
+      pendingBiometricHash.value = null;
       pendingLivenessAction.value = null;
       show2faFallback.value = false;
       twoFaCode.value = '';

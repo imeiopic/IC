@@ -8,6 +8,7 @@ import { pipeline } from 'stream/promises';
 import * as admin from 'firebase-admin';
 import pino from 'pino';
 import checkoutRouter from './checkoutRouter';
+import stripeWebhookHandler from './stripeWebhookHandler';
 
 let pinoHttpMiddleware: any = null;
 let RedisClient: any = null;
@@ -89,6 +90,7 @@ const redlock = RedlockLib && RedisClient
 const app = express();
 const port = process.env.VITE_FIREBACK_PORT || 5000;
 
+app.use('/api/stripe', stripeWebhookHandler);
 app.use(express.json());
 app.use(pinoHttpMiddleware ? pinoHttpMiddleware({ logger }) : ((req: any, res: any, next: any) => next()));
 

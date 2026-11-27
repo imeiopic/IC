@@ -10,6 +10,14 @@ export const loadFaceModels = async () => {
   console.log('--- Face Models Grounded ---');
 };
 
+export const loadFaceLivenessModels = async () => {
+  const MODEL_URL = getFirebaseStorageBaseUrl('models') || '/models';
+  await Promise.all([
+    faceapi.nets.ssdMobilenetv1.loadFromUri(MODEL_URL),
+    faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL),
+  ]);
+};
+
 // THIS IS THE MISSING LINK
 export const getFaceDescriptor = async (videoElement: HTMLVideoElement) => {
   const detection = await faceapi

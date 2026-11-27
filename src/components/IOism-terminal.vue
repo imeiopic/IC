@@ -1,7 +1,7 @@
 <template>
   <div class="ioism-terminal">
     <header class="ioism-header">
-      <h1 class="text-glow">IOISM_MASS_ONBOARDING</h1>
+      <h1 class="text-glow">IOPIC_MASS_ONBOARDING</h1>
       <p>Thread 09-12: Entity Sighting & Symmetry Conversion</p>
     </header>
 

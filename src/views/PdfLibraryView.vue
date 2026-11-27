@@ -22,7 +22,7 @@ import { onMounted, ref } from 'vue';
 import PdfDocumentViewer from '@/components/PdfDocumentViewer.vue';
 import { getFirebaseStorageUrl } from '@/lib/storageMedia';
 
-const basePath = 'sysdocs';
+const basePath = 'pdfs';
 const documents = ref<Array<string | { name: string; label?: string; path?: string }>>([]);
 const isLoading = ref(true);
 

@@ -39,6 +39,27 @@ service cloud.firestore {
         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'AUDITOR';
     }
 
+    function isIOWBAdmin() {
+      return isAuthenticated() && (
+        request.auth.token.admin == true ||
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['AUDITOR', 'ADMIN', 'NODE']
+      );
+    }
+
+    // ===============================================================
+    // IOWB: programs and funding operations
+    // ===============================================================
+
+    match /iowbPrograms/{programId} {
+      allow read: if isAuthenticated();
+      allow create, update, delete: if isIOWBAdmin();
+    }
+
+    match /iowbFunding/{fundingId} {
+      allow read: if isAuthenticated();
+      allow create, update, delete: if isIOWBAdmin();
+    }
+
     // ===============================================================
     // Registry: Caretaker Mutuality Pool
     // ===============================================================

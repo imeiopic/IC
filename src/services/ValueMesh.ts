@@ -15,15 +15,51 @@ export interface FeeQuote {
   io: number;
 }
 
-export type EntityPaymentAcceptance = 'IO_ONLY' | 'FIAT_BANK_TRANSFER_ONLY';
+export type EntityPaymentAcceptance = 'IO_ONLY' | 'FIAT_BANK_TRANSFER_ONLY' | 'CUSTOMER_GROUNDING_FUNDED';
+export type EntitySettlementMethod =
+  | 'FIAT_BANK_TRANSFER'
+  | 'IO_BANK_TRANSFER'
+  | 'MULTI_FIAT_BANK_TRANSFER'
+  | 'CUSTOMER_MINIMUM_ORDER'
+  | 'CONDITIONAL_VOUCHER'
+  | 'UNCONDITIONAL_VOUCHER';
 
 export interface EntityPaymentAttempt {
   acceptance: EntityPaymentAcceptance;
   currency: 'USD' | 'IO$';
-  settlementMethod: 'FIAT_BANK_TRANSFER' | 'IO_BANK_TRANSFER';
+  settlementMethod: EntitySettlementMethod;
   payerHasFiatBank: boolean;
   entityHasFiatBank: boolean;
+  bankIds?: string[];
+  minimumOrderUsd?: number;
+  minimumOrder?: number;
+  minimumOrderTotalUsd?: number;
+  customerOrderTotalUsd?: number;
+  customerOrderTotal?: number;
+  conditionalVoucherValueUsd?: number;
+  conditionalVoucherValue?: number;
+  conditionalVoucherAmountUsd?: number;
+  unconditionalVoucherValueUsd?: number;
+  unconditionalVoucherValue?: number;
+  unconditionalVoucherAmountUsd?: number;
 }
+
+export interface EntityCustomerGroundingFundingOption {
+  customerOrderTotalUsd?: number;
+  customerOrderTotal?: number;
+  minimumOrderUsd?: number;
+  minimumOrder?: number;
+  minimumOrderTotalUsd?: number;
+  conditionalVoucherValueUsd?: number;
+  conditionalVoucherValue?: number;
+  conditionalVoucherAmountUsd?: number;
+  unconditionalVoucherValueUsd?: number;
+  unconditionalVoucherValue?: number;
+  unconditionalVoucherAmountUsd?: number;
+}
+
+export type CustomerGroundingFundingOption = EntityCustomerGroundingFundingOption;
+export type EntityGroundingFundingOption = EntityCustomerGroundingFundingOption;
 
 export interface GroundingSponsor {
   nodeSUID: string;
@@ -40,6 +76,15 @@ export interface NoBankGroundingRequest {
     groundingTierUsd: number;
     connectionCount: number;
   };
+}
+
+export interface NoBankGroundingPaymentRequest {
+  targetSUID: string;
+  amountUsd: number;
+  payerNodeSUID: string;
+  payerBankId?: string;
+  payerBankName?: string;
+  mode: 'no-bank';
 }
 
 class ValueMeshEngine {
@@ -73,7 +118,8 @@ class ValueMeshEngine {
   }
 
   public quoteNoBankGrounding(request: NoBankGroundingRequest): FeeQuote {
-    if (!request.targetSUID.trim()) {
+    const targetSUID = String(request.targetSUID ?? '').trim();
+    if (!targetSUID) {
       throw new RangeError('The unbanked target must have a node SUID');
     }
     if (request.targetHasBankAccount) {
@@ -84,9 +130,9 @@ class ValueMeshEngine {
       throw new RangeError('Sponsored grounding requires one or two sponsors');
     }
 
-    const sponsorIds = request.sponsors.map((sponsor) => sponsor.nodeSUID);
+    const sponsorIds = request.sponsors.map((sponsor) => String(sponsor.nodeSUID ?? '').trim());
     if (
-      sponsorIds.some((nodeSUID) => !nodeSUID.trim() || nodeSUID === request.targetSUID) ||
+      sponsorIds.some((nodeSUID) => !nodeSUID || nodeSUID === targetSUID) ||
       new Set(sponsorIds).size !== sponsorIds.length
     ) {
       throw new RangeError('Sponsors must be distinct identified nodes');
@@ -103,18 +149,76 @@ class ValueMeshEngine {
       throw new RangeError('Grounding must be funded by one $10 sponsor or two $5 sponsors');
     }
 
+    const anchorNodeSUID = String(request.anchor.nodeSUID ?? '').trim();
     if (
-      !request.anchor.nodeSUID.trim() ||
-      request.anchor.nodeSUID === request.targetSUID ||
+      !anchorNodeSUID ||
+      anchorNodeSUID === targetSUID ||
+      !Number.isInteger(request.anchor.groundingTierUsd) ||
       request.anchor.groundingTierUsd !== 10
     ) {
       throw new RangeError('The routing anchor must be a node grounded at the $10 tier');
+    }
+    if (!Number.isInteger(request.anchor.connectionCount) || request.anchor.connectionCount < 0) {
+      throw new RangeError('The routing anchor connection count must be a non-negative integer');
     }
     if (request.anchor.connectionCount !== 0) {
       throw new RangeError('The routing anchor must have zero connections');
     }
 
     return { usd: 10, io: 0 };
+  }
+
+  public buildNoBankGroundingRequestUrl(request: NoBankGroundingPaymentRequest, baseUrl?: string): string {
+    const resolvedBaseUrl = this.resolveBaseUrl(baseUrl);
+    const targetSUID = String(request.targetSUID ?? '').trim();
+    const payerNodeSUID = String(request.payerNodeSUID ?? '').trim();
+    if (!targetSUID) {
+      throw new RangeError('The target node SUID is required to build a grounding QR request');
+    }
+    if (!payerNodeSUID) {
+      throw new RangeError('The paying grounded node must have a node SUID');
+    }
+    if (!Number.isFinite(request.amountUsd) || request.amountUsd <= 0) {
+      throw new RangeError('The grounding amount must be a positive number');
+    }
+
+    const url = new URL('/grounding', resolvedBaseUrl);
+    url.searchParams.set('mode', 'no-bank');
+    url.searchParams.set('targetSUID', targetSUID);
+    url.searchParams.set('payerNodeSUID', payerNodeSUID);
+    url.searchParams.set('amountUsd', String(request.amountUsd));
+    if (request.payerBankId) {
+      url.searchParams.set('payerBankId', request.payerBankId);
+    }
+    if (request.payerBankName) {
+      url.searchParams.set('payerBankName', request.payerBankName);
+    }
+    return url.toString();
+  }
+
+  public parseNoBankGroundingRequest(value: string): NoBankGroundingPaymentRequest | null {
+    try {
+      const url = new URL(value);
+      const mode = url.searchParams.get('mode');
+      const targetSUID = url.searchParams.get('targetSUID');
+      const payerNodeSUID = url.searchParams.get('payerNodeSUID');
+      const amountUsd = Number(url.searchParams.get('amountUsd') ?? '10');
+
+      if (mode !== 'no-bank' || !targetSUID || !payerNodeSUID) {
+        return null;
+      }
+
+      return {
+        mode: 'no-bank',
+        targetSUID,
+        payerNodeSUID,
+        amountUsd: Number.isFinite(amountUsd) ? amountUsd : 10,
+        payerBankId: url.searchParams.get('payerBankId') ?? undefined,
+        payerBankName: url.searchParams.get('payerBankName') ?? undefined,
+      };
+    } catch {
+      return null;
+    }
   }
 
   public quoteBusinessEntity(ungroundedConnectionCount: number): FeeQuote {
@@ -129,18 +233,129 @@ class ValueMeshEngine {
     };
   }
 
+  public validateNoBankGroundingPayment(request: NoBankGroundingPaymentRequest): void {
+    if (request.mode !== 'no-bank') {
+      throw new RangeError('This pay request must represent a no-bank grounding flow');
+    }
+    if (!String(request.targetSUID ?? '').trim()) {
+      throw new RangeError('The target node SUID is required');
+    }
+    if (!String(request.payerNodeSUID ?? '').trim()) {
+      throw new RangeError('The paying grounded node must be identified');
+    }
+    if (request.amountUsd <= 0) {
+      throw new RangeError('The grounding contribution must be greater than zero');
+    }
+    if (request.payerBankId && !request.payerBankId.trim()) {
+      throw new RangeError('The payer bank identifier cannot be blank');
+    }
+  }
+
+  public quoteCustomerGroundingFunding(options: EntityCustomerGroundingFundingOption = {}): FeeQuote {
+    const minimumOrderUsd = Number(options.minimumOrderUsd ?? options.minimumOrder ?? options.minimumOrderTotalUsd ?? 0);
+    const customerOrderTotalUsd = Number(options.customerOrderTotalUsd ?? options.customerOrderTotal ?? 0);
+    const conditionalVoucherValueUsd = Number(
+      options.conditionalVoucherValueUsd ?? options.conditionalVoucherValue ?? options.conditionalVoucherAmountUsd ?? 0
+    );
+    const unconditionalVoucherValueUsd = Number(
+      options.unconditionalVoucherValueUsd ?? options.unconditionalVoucherValue ?? options.unconditionalVoucherAmountUsd ?? 0
+    );
+
+    const qualifiesByMinimumOrder =
+      Number.isFinite(minimumOrderUsd) && minimumOrderUsd > 0 && Number.isFinite(customerOrderTotalUsd) && customerOrderTotalUsd >= minimumOrderUsd;
+    const qualifiesByConditionalVoucher =
+      Number.isFinite(conditionalVoucherValueUsd) && conditionalVoucherValueUsd > 0;
+    const qualifiesByUnconditionalVoucher =
+      Number.isFinite(unconditionalVoucherValueUsd) && unconditionalVoucherValueUsd > 0;
+
+    if (!qualifiesByMinimumOrder && !qualifiesByConditionalVoucher && !qualifiesByUnconditionalVoucher) {
+      throw new RangeError('Customer grounding must be funded by a qualifying minimum order or valid voucher');
+    }
+
+    return { usd: this.GROUNDING_FEE_USD + this.UNGROUNDED_NODE_FEE_USD, io: 0 };
+  }
+
+  public quoteEntityGroundingFunding(options: EntityCustomerGroundingFundingOption = {}): FeeQuote {
+    return this.quoteCustomerGroundingFunding(options);
+  }
+
+  public quoteCustomerGrounding(options: EntityCustomerGroundingFundingOption = {}): FeeQuote {
+    return this.quoteCustomerGroundingFunding(options);
+  }
+
+  public validateCustomerGroundingFunding(attempt: EntityPaymentAttempt): void {
+    this.validateEntityPayment(attempt);
+  }
+
   public validateEntityPayment(attempt: EntityPaymentAttempt): void {
     if (attempt.acceptance === 'FIAT_BANK_TRANSFER_ONLY') {
       if (attempt.currency !== 'USD') {
         throw new RangeError('This entity accepts fiat USD only');
       }
-      if (attempt.settlementMethod !== 'FIAT_BANK_TRANSFER') {
+
+      const isFiatBankTransfer =
+        attempt.settlementMethod === 'FIAT_BANK_TRANSFER' ||
+        attempt.settlementMethod === 'MULTI_FIAT_BANK_TRANSFER';
+
+      if (!isFiatBankTransfer) {
         throw new RangeError('Fiat payments must use a bank-to-bank transfer');
       }
+
+      if (attempt.settlementMethod === 'MULTI_FIAT_BANK_TRANSFER') {
+        const bankIds = Array.isArray(attempt.bankIds) ? attempt.bankIds.filter(Boolean) : [];
+        if (bankIds.length === 0) {
+          throw new RangeError('Multi-bank payments require at least one linked bank account');
+        }
+      }
+
       if (!attempt.payerHasFiatBank || !attempt.entityHasFiatBank) {
         throw new RangeError('Both parties must have a linked fiat bank account');
       }
       return;
+    }
+
+    if (attempt.acceptance === 'CUSTOMER_GROUNDING_FUNDED') {
+      const minimumOrderUsd = Number(
+        attempt.minimumOrderUsd ?? attempt.minimumOrder ?? attempt.minimumOrderTotalUsd ?? 0
+      );
+      const customerOrderTotalUsd = Number(attempt.customerOrderTotalUsd ?? attempt.customerOrderTotal ?? 0);
+      const conditionalVoucherValueUsd = Number(
+        attempt.conditionalVoucherValueUsd ?? attempt.conditionalVoucherValue ?? attempt.conditionalVoucherAmountUsd ?? 0
+      );
+      const unconditionalVoucherValueUsd = Number(
+        attempt.unconditionalVoucherValueUsd ?? attempt.unconditionalVoucherValue ?? attempt.unconditionalVoucherAmountUsd ?? 0
+      );
+
+      const hasMinimumOrder = Number.isFinite(minimumOrderUsd) && minimumOrderUsd > 0;
+      const meetsMinimumOrder = hasMinimumOrder && Number.isFinite(customerOrderTotalUsd) && customerOrderTotalUsd >= minimumOrderUsd;
+      const hasConditionalVoucher = Number.isFinite(conditionalVoucherValueUsd) && conditionalVoucherValueUsd > 0;
+      const hasUnconditionalVoucher = Number.isFinite(unconditionalVoucherValueUsd) && unconditionalVoucherValueUsd > 0;
+
+      if (attempt.settlementMethod === 'CUSTOMER_MINIMUM_ORDER') {
+        if (!hasMinimumOrder) {
+          throw new RangeError('A minimum-order customer grounding option requires a minimum order threshold');
+        }
+        if (!meetsMinimumOrder) {
+          throw new RangeError('The customer order total must meet the minimum order threshold');
+        }
+        return;
+      }
+
+      if (attempt.settlementMethod === 'CONDITIONAL_VOUCHER') {
+        if (!hasConditionalVoucher) {
+          throw new RangeError('Conditional vouchers must carry a positive value');
+        }
+        return;
+      }
+
+      if (attempt.settlementMethod === 'UNCONDITIONAL_VOUCHER') {
+        if (!hasUnconditionalVoucher) {
+          throw new RangeError('Unconditional vouchers must carry a positive value');
+        }
+        return;
+      }
+
+      throw new RangeError('Customer-grounded funding accepts minimum-order or voucher-based settlement only');
     }
 
     if (attempt.currency !== 'IO$' || attempt.settlementMethod !== 'IO_BANK_TRANSFER') {
@@ -157,6 +372,16 @@ class ValueMeshEngine {
     return entityYear === 1
       ? { usd: memberCount * this.FIRST_YEAR_MEMBER_FEE_USD, io: 0 }
       : { usd: 0, io: memberCount * this.RENEWAL_MEMBER_FEE_IO };
+  }
+
+  private resolveBaseUrl(baseUrl?: string): string {
+    if (typeof baseUrl === 'string' && baseUrl.trim()) {
+      return baseUrl.trim();
+    }
+    if (typeof window !== 'undefined' && window.location?.origin) {
+      return window.location.origin;
+    }
+    return 'https://iopic.world';
   }
 
   private assertNonNegativeInteger(value: number, name: string): void {

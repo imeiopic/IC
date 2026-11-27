@@ -1,7 +1,7 @@
 <template>
   <div class="pdf-doc-viewer">
     <div v-if="documentsList.length === 0" class="empty-state">
-      No PDFs found in <code>/public/sysdocs</code>.
+      No PDFs found in <code>Firebase Storage /pdfs</code>.
     </div>
 
     <template v-else>
@@ -64,7 +64,7 @@ const props = withDefaults(
   }>(),
   {
     documents: () => [],
-    basePath: '/sysdocs',
+    basePath: '/pdfs',
     initialPage: 1,
   },
 );

@@ -1,3 +1,4 @@
+import { randomUUID } from 'crypto';
 import { initializeApp, getApps } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { FieldValue, getFirestore } from 'firebase-admin/firestore';
@@ -102,6 +103,46 @@ export const biometricLookup = functions.https.onCall(biometricOptions, async (r
     accountExists: true,
     uid: matchedUser.id,
     customToken,
+  };
+});
+
+export const biometricRegister = functions.https.onCall(biometricOptions, async (request) => {
+  const data = request.data;
+  const imageData = typeof data?.imageData === 'string' ? data.imageData : '';
+  const fullName = typeof data?.fullName === 'string' ? data.fullName.trim().slice(0, 200) : '';
+  if (!imageData || !fullName) {
+    throw new functions.https.HttpsError('invalid-argument', 'A face image and full name are required.');
+  }
+
+  const descriptor = await createDescriptor(imageData);
+  const biometricHash = buildBiometricHashFromDescriptor(descriptor);
+
+  const usersSnapshot = await db.collection('users').select('biometricDescriptor').get();
+  const alreadyEnrolled = usersSnapshot.docs.some((userDoc) => {
+    const storedDescriptor = userDoc.get('biometricDescriptor');
+    return isValidFaceDescriptor(storedDescriptor) && isDescriptorMatch(storedDescriptor, descriptor);
+  });
+  if (alreadyEnrolled) {
+    throw new functions.https.HttpsError('already-exists', 'An account already exists for this face biometric.');
+  }
+
+  const uid = randomUUID();
+  const auth = getAuth(app);
+  await auth.createUser({ uid, displayName: fullName });
+  await db.collection('users').doc(uid).set({
+    displayName: fullName,
+    biometricDescriptor: descriptor,
+    biometricHash,
+    biometricEnrolled: true,
+    biometricUpdatedAt: FieldValue.serverTimestamp(),
+  }, { merge: true });
+
+  return {
+    success: true,
+    message: 'Account created from face biometric.',
+    uid,
+    biometricHash,
+    customToken: await auth.createCustomToken(uid),
   };
 });
 

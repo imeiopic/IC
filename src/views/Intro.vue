@@ -52,12 +52,20 @@
       </div>
 
       <div class="onboarding-gate p-1 border border-lime-900/50 bg-zinc-950/50 backdrop-blur-sm">
-        <button
-          @click="startOnboarding"
-          class="px-12 py-4 bg-lime-500 text-black font-black hover:bg-white transition-colors uppercase tracking-widest text-sm shadow-[0_0_20px_rgba(132,204,22,0.3)]"
-        >
-          INITIATE_ONBOARDING
-        </button>
+        <div class="flex flex-col sm:flex-row gap-3">
+          <button
+            @click="startOnboarding"
+            class="px-12 py-4 bg-lime-500 text-black font-black hover:bg-white transition-colors uppercase tracking-widest text-sm shadow-[0_0_20px_rgba(132,204,22,0.3)]"
+          >
+            INITIATE_ONBOARDING
+          </button>
+          <button
+            @click="goToIssacJoin"
+            class="px-10 py-4 border border-lime-500 bg-zinc-950/80 text-lime-300 font-black hover:bg-lime-500/10 transition-colors uppercase tracking-widest text-sm shadow-[0_0_20px_rgba(132,204,22,0.15)]"
+          >
+            JOIN ISSAC
+          </button>
+        </div>
       </div>
 
       <footer class="absolute bottom-8 text-[9px] text-zinc-700 uppercase tracking-[0.3em]">
@@ -92,6 +100,10 @@ const triggerDescent = () => {
 
 const startOnboarding = () => {
   router.push('/role-selection');
+};
+
+const goToIssacJoin = () => {
+  router.push({ name: 'JoinISSACCollaborative' });
 };
 
 onMounted(() => {

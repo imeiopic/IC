@@ -1,13 +1,5 @@
 <template>
-  <div v-if="showZoomSequence" class="entity-zoom-shell">
-    <ZoomEarthToMe
-      :target-coords="entityCoords"
-      :cluster-id="userId"
-      @zoom-complete="handleZoomComplete"
-    />
-  </div>
-
-  <CContainer v-else fluid class="entity-substrate p-4 bg-black min-vh-100 font-mono text-white">
+  <CContainer fluid class="entity-substrate p-4 bg-black min-vh-100 font-mono text-white">
     <header class="d-flex justify-content-between align-items-center mb-5 border-bottom border-zinc-800 pb-3">
       <div class="brand d-flex align-items-center gap-3">
         <i class="bi bi-person-bounding-box text-info h3 m-0"></i>
@@ -137,7 +129,7 @@
           </CCardBody>
         </CCard>
 
-        <div class="p-4 bg-zinc-950 border border-zinc-800 rounded-4">
+        <div class="p-4 bg-zinc-950 border border-zinc-800 rounded-4 mb-4">
           <h6 class="tiny font-black text-zinc-500 uppercase mb-3">Identity_Policing_Agreement</h6>
           <p class="small italic text-zinc-400 m-0">
             "By manifesting as a Sovereign Entity within the 16-thread bus, this node acknowledges
@@ -146,6 +138,8 @@
             Believe."
           </p>
         </div>
+
+        <MyPeers @scan-peer="router.push('/peer-scan')" />
       </CCol>
     </CRow>
 
@@ -163,20 +157,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
-import { useUserStore } from '@/stores/userStore'; // Ensure path matches your project structure
-import ZoomEarthToMe from '../components/ZoomEarthToMe.vue';
+import { useUserStore } from '@/stores/userStore';
+import MyPeers from '@/components/MyPeers.vue';
 
 const router = useRouter();
 const userStore = useUserStore();
-
-const showZoomSequence = ref(true);
-const entityCoords = computed(() => {
-  const lat = userStore.entityProfileLocation?.lat ?? 0;
-  const lng = userStore.entityProfileLocation?.lng ?? 0;
-  return [lat, lng] as [number, number];
-});
 
 // Dynamically compute the Node ID
 const userId = computed(() => userStore.currentUser?.uid || 'AWAITING_PULSE');
@@ -203,10 +190,6 @@ const displayGroundedDate = computed(() => {
   }
   return '2026-06-01'; 
 });
-
-const handleZoomComplete = () => {
-  showZoomSequence.value = false;
-};
 
 onMounted(() => {
   // If the user lands here directly without auth context, boot them to root

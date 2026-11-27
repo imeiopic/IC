@@ -3,29 +3,41 @@ import { flushPromises, mount } from '@vue/test-utils';
 import Signup from './Signup.vue';
 
 const {
-  createUserWithEmailAndPasswordMock,
+  signInWithCustomTokenMock,
   signInWithPopupMock,
+  OAuthProviderMock,
   createInstanceMock,
-  biometricEnrollCallable,
+  biometricRegisterCallable,
   routeMock,
   replaceMock,
+  pushMock,
 } = vi.hoisted(() => ({
-  createUserWithEmailAndPasswordMock: vi.fn(),
+  signInWithCustomTokenMock: vi.fn(),
   signInWithPopupMock: vi.fn(),
+  OAuthProviderMock: vi.fn(function OAuthProvider(providerId: string) {
+    this.providerId = providerId;
+    this.setCustomParameters = vi.fn();
+  }),
   createInstanceMock: vi.fn(),
-  biometricEnrollCallable: vi.fn(),
+  biometricRegisterCallable: vi.fn(),
   routeMock: { value: { path: '/signup', query: {} as Record<string, string> } },
   replaceMock: vi.fn(),
+  pushMock: vi.fn(),
 }));
 
 vi.mock('vue-router', () => ({
-  useRouter: () => ({ currentRoute: routeMock, replace: replaceMock }),
+  useRouter: () => ({ currentRoute: routeMock, replace: replaceMock, push: pushMock }),
 }));
 
 vi.mock('firebase/auth', () => ({
   getAuth: vi.fn(() => ({})),
-  createUserWithEmailAndPassword: createUserWithEmailAndPasswordMock,
-  GoogleAuthProvider: vi.fn(),
+  onAuthStateChanged: vi.fn(),
+  signInWithCustomToken: signInWithCustomTokenMock,
+  signInWithRedirect: vi.fn(),
+  GoogleAuthProvider: vi.fn(function GoogleAuthProvider() {
+    this.setCustomParameters = vi.fn();
+  }),
+  OAuthProvider: OAuthProviderMock,
   signInWithPopup: signInWithPopupMock,
 }));
 
@@ -41,7 +53,7 @@ vi.mock('../firebase', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../firebase')>();
   return {
     ...actual,
-    biometricEnrollCallable,
+    biometricRegisterCallable,
   };
 });
 
@@ -50,9 +62,9 @@ describe('Signup', () => {
     vi.clearAllMocks();
     routeMock.value.query = {};
     window.sessionStorage.clear();
-    createUserWithEmailAndPasswordMock.mockResolvedValue({ user: { uid: 'new-user' } });
+    signInWithCustomTokenMock.mockResolvedValue({ user: { uid: 'new-user' } });
     createInstanceMock.mockResolvedValue(undefined);
-    biometricEnrollCallable.mockResolvedValue({ data: { success: true } });
+    biometricRegisterCallable.mockResolvedValue({ data: { customToken: 'token-123' } });
     vi.stubGlobal('navigator', {
       ...window.navigator,
       geolocation: {
@@ -68,7 +80,7 @@ describe('Signup', () => {
     });
   });
 
-  it('enrolls the pending face biometric after account creation', async () => {
+  const storePendingBiometric = () =>
     window.sessionStorage.setItem(
       'pending-face-entry-biometric',
       JSON.stringify({
@@ -78,28 +90,67 @@ describe('Signup', () => {
       })
     );
 
+  it('registers with the pending face biometric and full name', async () => {
+    storePendingBiometric();
+
     const wrapper = mount(Signup);
 
-    await wrapper.find('input[type="email"]').setValue('new@example.com');
-    await wrapper.find('input[type="password"]').setValue('secret123');
+    await wrapper.find('#fullName').setValue('Ada Lovelace');
     await wrapper.find('form').trigger('submit.prevent');
     await flushPromises();
 
-    expect(createUserWithEmailAndPasswordMock).toHaveBeenCalled();
-    expect(biometricEnrollCallable).toHaveBeenCalledWith({
+    expect(biometricRegisterCallable).toHaveBeenCalledWith({
       imageData: 'data:image/jpeg;base64,pending',
       livenessAction: 'blink',
+      fullName: 'Ada Lovelace',
     });
+    expect(signInWithCustomTokenMock).toHaveBeenCalledWith(expect.anything(), 'token-123');
     expect(window.sessionStorage.getItem('pending-face-entry-biometric')).toBeNull();
-    expect(wrapper.text()).toContain('Sign up successful and face biometric enrolled.');
+  });
+
+  it('requires a captured face biometric', async () => {
+    const wrapper = mount(Signup);
+
+    await wrapper.find('#fullName').setValue('Ada Lovelace');
+    await wrapper.find('form').trigger('submit.prevent');
+    await flushPromises();
+
+    expect(biometricRegisterCallable).not.toHaveBeenCalled();
+    expect(wrapper.text()).toContain('Capture your face biometric');
+  });
+
+  it('allows continuing with Google while biometric verification remains pending', async () => {
+    signInWithPopupMock.mockResolvedValue({
+      user: {
+        uid: 'google-user',
+        displayName: 'Ada Lovelace',
+        email: 'ada@example.com',
+      },
+    });
+
+    const wrapper = mount(Signup);
+
+    const googleButton = wrapper.findAll('button').find((button) => button.text().includes('Continue with Google'));
+    expect(googleButton).toBeTruthy();
+    await googleButton!.trigger('click');
+    await flushPromises();
+
+    expect(signInWithPopupMock).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(window.sessionStorage.getItem('pending-provider-biometric-auth') || '{}')).toMatchObject({
+      provider: 'google',
+      status: 'pending_biometric_verification',
+      uid: 'google-user',
+      email: 'ada@example.com',
+    });
+    expect(wrapper.text()).toContain('Biometric verification remains pending');
   });
 
   it('returns to onboarding after signup when requested', async () => {
     routeMock.value.query = { redirect: '/onboarding' };
+    storePendingBiometric();
     const wrapper = mount(Signup);
 
-    await wrapper.find('input[type="email"]').setValue('new@example.com');
-    await wrapper.find('input[type="password"]').setValue('secret123');
+    await wrapper.find('#fullName').setValue('Ada Lovelace');
     await wrapper.find('form').trigger('submit.prevent');
     await flushPromises();
 

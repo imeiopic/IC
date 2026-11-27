@@ -10,7 +10,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
 // Unified path: Points to the directory where Vite outputs production assets
-const distAssetsPath = resolve(__dirname, '../dist/public/assets');
+const distAssetsPath = resolve(__dirname, '../dist/assets');
 
 const wasmFiles = existsSync(distAssetsPath) 
   ? readdirSync(distAssetsPath).filter(f => f.startsWith('sovereign_wasm') && f.endsWith('.wasm'))

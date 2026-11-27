@@ -13,20 +13,27 @@ export function getGoogleMapsApiKey(): string {
   return import.meta.env.VITE_GOOGLE_MAPS_API_KEY || import.meta.env.VITE_GOOGLE_API_KEY || '';
 }
 
-export async function ensureGoogleMapsLoaded(libraries: string[] = ['places', 'geometry']): Promise<void> {
+export async function ensureGoogleMapsLoaded(libraries: string[] = ['places', 'geometry']): Promise<boolean> {
   if (typeof window === 'undefined') {
     throw new Error('Google Maps can only be loaded in the browser.');
   }
 
-  if (window.google?.maps) {
-    return;
+  const hasMapConstructor = () => !!window.google?.maps?.Map;
+
+  if (hasMapConstructor()) {
+    return true;
+  }
+
+  if (window.google?.maps && !hasMapConstructor()) {
+    console.warn('[GoogleMaps] Partial Maps SDK detected; resetting loader state and retrying.');
+    googleMapsPromise = null;
+    window.google.maps = {};
   }
 
   if (!googleMapsPromise) {
     const apiKey = getGoogleMapsApiKey();
     if (!apiKey) {
-      console.warn('[GoogleMaps] No API key configured; skipping Maps initialization.');
-      return;
+      return false;
     }
 
     setOptions({
@@ -36,14 +43,22 @@ export async function ensureGoogleMapsLoaded(libraries: string[] = ['places', 'g
     });
 
     googleMapsPromise = importLibrary('maps').then(() => {
-      if (!window.google?.maps) {
-        throw new Error('Google Maps failed to initialize.');
+      if (!hasMapConstructor()) {
+        throw new Error('Google Maps SDK loaded without a Map constructor.');
       }
+      return true;
     }).catch((error) => {
+      googleMapsPromise = null;
       console.warn('[GoogleMaps] Failed to load Maps SDK:', error);
       throw error;
     });
   }
 
-  await googleMapsPromise;
+  try {
+    await googleMapsPromise;
+    return hasMapConstructor();
+  } catch {
+    googleMapsPromise = null;
+    return false;
+  }
 }

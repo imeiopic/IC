@@ -4,7 +4,7 @@ import * as Sentry from '@sentry/vue';
 import App from './App.vue';
 import { SPICE } from './SPICE';
 import { ensureGoogleMapsLoaded } from './utils/googleMaps';
-import { installChromeRuntimeErrorGuard } from './utils/browserRuntimeGuard';
+import { installChromeRuntimeErrorGuard, isSuppressedBrowserRuntimeError } from './utils/browserRuntimeGuard';
 
 // Global Styles
 import 'bootstrap/dist/css/bootstrap.min.css';
@@ -72,12 +72,16 @@ async function initializeInfrastructure() {
 
 // Global Error Boundary
 app.config.errorHandler = (err, _instance, info) => {
+  if (isSuppressedBrowserRuntimeError(err)) {
+    return;
+  }
+
   Sentry.captureException(err);
   console.error('[Production Error Capture]:', err, info);
 };
 
 bootstrap().catch(err => {
-  if (err instanceof Error && /message port closed before a response was received/i.test(err.message)) {
+  if (isSuppressedBrowserRuntimeError(err)) {
     console.warn('[BOOTSTRAP] Suppressed browser runtime interruption during startup.');
     return;
   }

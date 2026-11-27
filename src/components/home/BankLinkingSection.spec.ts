@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { reactive, ref } from 'vue';
 import BankLinkingSection from './BankLinkingSection.vue';
 
-const mockInitiateStripeFinancialLink = vi.fn();
 const mockInitiateBankLink = vi.fn();
 const mockRemoveBankLink = vi.fn();
 const user = ref({ uid: 'user-123' });
@@ -21,7 +20,6 @@ const mockBankStore = {
   isBankLinkingInProgress: false,
   bankLinkingError: null as string | null,
   bankLinkingSuccess: null as string | null,
-  initiateStripeFinancialLink: mockInitiateStripeFinancialLink,
   initiateBankLink: mockInitiateBankLink,
   removeBankLink: mockRemoveBankLink,
 };
@@ -58,7 +56,6 @@ vi.mock('@/services/LedgerStreamService', () => ({
 
 describe('BankLinkingSection', () => {
   beforeEach(() => {
-    mockInitiateStripeFinancialLink.mockReset();
     mockInitiateBankLink.mockReset();
     mockRemoveBankLink.mockReset();
     user.value = { uid: 'user-123' };
@@ -80,7 +77,7 @@ describe('BankLinkingSection', () => {
 
     await wrapper.get('[data-testid="link-chase"]').trigger('click');
 
-    expect(mockInitiateStripeFinancialLink).toHaveBeenCalledWith('user-123', { id: 'chase', name: 'Chase' });
+    expect(mockInitiateBankLink).toHaveBeenCalledWith({ id: 'chase', name: 'Chase' }, 'user-123');
     expect(wrapper.text()).toContain('Chase');
   });
 

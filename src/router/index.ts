@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router';
 import type { Router } from 'vue-router';
+import { h } from 'vue';
 import { auth } from '@/firebase';
 import { ensureImeAuthSession, isImeRoute } from '@/utils/imeAuth';
 import { resolveDeviceAccessRedirect } from '@/router/deviceAccess';
@@ -30,8 +31,9 @@ type RouteMeta = Record<string, unknown> & Record<PropertyKey, unknown> & {
 const DOC_URL = 'https://docs.google.com/document/d/e/2PACX-1vSCm6AI3kVQvyn2ih4yglWRVzzM62KR5MkENquyWfzxDSev424hMy0Hb4GUo6TmURFMJFyxDOtlT-oc/pub';
 const ALBUM_URL = 'https://docs.google.com/document/d/e/2PACX-1vTr9aqaaWcYxrfQ2aiXuKLJtUbWlajv23yJOGK2j1ZHTVsPYM_7hE5qMO_aZ5KP0RHk1FTuZAaRaPQs/pub';
 const BOOKS_URL = 'https://docs.google.com/document/d/e/2PACX-1vQFxWenoSwRVKpmW1AwXN7oYv3hEn1VUoGKn6Ju_YQA2ONDeZ64Q-DOQbNSLLe3rrqrsUlqVd-Wh1DY/pub';
-const PLAYLIST_URL = 'https://www.youtube.com/watch?v=iOs9Osz3UFQ&list=PLc-cR482-_52HkWv4cklVMpFPesBhE0Vz';
-const MUSIC_URL = 'https://www.youtube.com/watch?v=lGbODnavHbE&list=PLCzlHZ10bCjo';
+const PITCH_URL = 'https://docs.google.com/presentation/d/e/2PACX-1vSQIW3-ug19SCPSQHLoAiAETvWWYkqUgg1ZmksTzlX-D8cvcccS8xQicYUb5V7lhE6pjlKR0AyahHaE/pub?start=true&loop=false&delayms=5000';
+const PLAYLIST_URL = 'https://www.youtube.com/embed/iOs9Osz3UFQ?si=DrEOBZnKo_Wy6-0J';
+const MUSIC_URL = 'https://www.youtube.com/embed/videoseries?si=TvImW7iGF-tlbLMc&list=PLCzlHZ10bCjo';
 
 const routes: Array<RouteRecordRaw> = [
   {
@@ -41,6 +43,181 @@ const routes: Array<RouteRecordRaw> = [
     meta: {
       title: 'Home',
       description: 'Welcome to Iopic',
+      layout: 'full-screen',
+    } as RouteMeta,
+  },
+  {
+    path: '/invest',
+    name: 'Invest',
+    component: () => import('@/views/Invest.vue'),
+    meta: {
+      title: 'Invest',
+      description: 'Investor funding funnel and direct wire flow',
+      layout: 'full-screen',
+    } as RouteMeta,
+  },
+  {
+    path: '/funding',
+    name: 'Funding',
+    redirect: { name: 'Invest' },
+    meta: {
+      title: 'Funding',
+      description: 'Investor funding funnel and direct wire flow',
+      layout: 'full-screen',
+    } as RouteMeta,
+  },
+  {
+    path: '/funder-registry',
+    alias: ['/donor-registry', '/donor-register'],
+    name: 'FunderRegistry',
+    component: () => import('@/views/FunderRegistry.vue'),
+    meta: {
+      title: 'Funder Registry',
+      description: 'Register a donor on the Wall of Honor',
+      layout: 'full-screen',
+    } as RouteMeta,
+  },
+  {
+    path: '/wall-of-honor',
+    alias: ['/wallofhonor', '/wall-of-honour'],
+    name: 'WallOfHonor',
+    component: () => import('@/views/WallOfHonor.vue'),
+    meta: {
+      title: 'Wall of Honor',
+      description: 'Recognition for launch supporters and infrastructure funders',
+      layout: 'full-screen',
+    } as RouteMeta,
+  },
+  {
+    path: '/iowb',
+    alias: ['/iopic-world-bank'],
+    name: 'IOWB',
+    component: () => import('@/views/IOWB.vue'),
+    meta: {
+      title: 'IOWB',
+      description: 'The sovereign financial core of the Virtual Real Earth',
+      layout: 'full-screen',
+    } as RouteMeta,
+  },
+  {
+    path: '/iowb-charter',
+    name: 'IOWBCharter',
+    component: () => import('@/views/IOWB_Charter.vue'),
+    meta: {
+      title: 'IOWB Charter',
+      description: 'Charter and constitutional articles for the IOWB',
+      layout: 'full-screen',
+    } as RouteMeta,
+  },
+  {
+    path: '/iowb-dashboard',
+    name: 'IOWBDashboard',
+    component: () => import('@/views/IOWBDashboard.vue'),
+    meta: {
+      title: 'IOWB Dashboard',
+      description: 'Operational dashboard for IOWB portfolio and funding status',
+      layout: 'full-screen',
+    } as RouteMeta,
+  },
+  {
+    path: '/iowb-programs',
+    name: 'IOWBPrograms',
+    component: () => import('@/views/IOWBPrograms.vue'),
+    meta: {
+      title: 'IOWB Programs',
+      description: 'Registry of IOWB health, welfare, and logistics programs',
+      layout: 'full-screen',
+    } as RouteMeta,
+  },
+  {
+    path: '/iowb-funding',
+    name: 'IOWBFundingCenter',
+    component: () => import('@/views/IOWBFundingCenter.vue'),
+    meta: {
+      title: 'IOWB Funding Center',
+      description: 'Funding commitments and allocation center for the IOWB',
+      layout: 'full-screen',
+    } as RouteMeta,
+  },
+  {
+    path: '/patent',
+    name: 'Patent',
+    component: () => import('@/views/Patent.vue'),
+    meta: {
+      title: 'Patent',
+      description: 'Virtual Real Earth sovereign patent specification',
+      layout: 'full-screen',
+    } as RouteMeta,
+  },
+  {
+    path: '/interface',
+    name: 'Interface',
+    component: () => import('@/views/Interface.vue'),
+    meta: {
+      title: 'Interface',
+      description: 'Futuristic sovereignty interface',
+      layout: 'full-screen',
+    } as RouteMeta,
+  },
+  {
+    path: '/mission',
+    name: 'Mission',
+    component: () => import('@/views/Mission.vue'),
+    meta: {
+      title: 'Mission',
+      description: 'Formal mission statement for iopic.world',
+      layout: 'full-screen',
+    } as RouteMeta,
+  },
+  {
+    path: '/visit',
+    name: 'Visit',
+    component: () => import('@/views/Visit.vue'),
+    meta: {
+      title: 'Visit',
+      description: 'Watch the Iopic introduction and register your visit',
+      layout: 'full-screen',
+    } as RouteMeta,
+  },
+  {
+    path: '/global-synapsis',
+    name: 'GlobalSynapsis',
+    component: () => import('@/views/GlobalSynapsis.vue'),
+    meta: {
+      title: 'Global Synapsis',
+      description: 'Interactive node-link globe for the IOPIC Virtual Real Earth mesh',
+      layout: 'full-screen',
+    } as RouteMeta,
+  },
+  {
+    path: '/vistor-log',
+    alias: ['/vistlog', '/vist-log'],
+    name: 'VistorLog',
+    component: () => import('@/views/VistorLog.vue'),
+    meta: {
+      title: 'Vistor Log',
+      description: 'Review visitor registrations and visit metadata',
+      layout: 'full-screen',
+    } as RouteMeta,
+  },
+  {
+    path: '/issac-collaborative',
+    name: 'ISSACCollaborative',
+    component: () => import('@/views/ISSAC_Collaborative.vue'),
+    meta: {
+      title: 'ISSAC Collaborative',
+      description: 'Global Council for the Virtual Real Earth charter',
+      layout: 'full-screen',
+    } as RouteMeta,
+  },
+  {
+    path: '/join-issac-collaborative',
+    alias: ['/join-issac-collabative'],
+    name: 'JoinISSACCollaborative',
+    component: () => import('@/views/Join-ISSAC-Collabative.vue'),
+    meta: {
+      title: 'Join ISSAC Collaborative',
+      description: 'Onboarding and payment flow for ISSAC membership',
       layout: 'full-screen',
     } as RouteMeta,
   },
@@ -56,7 +233,7 @@ const routes: Array<RouteRecordRaw> = [
   },
   {
     path: '/interface-enter',
-    redirect: { name: 'IntrefaceEnter' },
+    redirect: { name: 'Interface' },
     meta: {
       title: 'Interface Entry',
       description: 'Alias for the global mesh gateway portal',
@@ -128,12 +305,169 @@ const routes: Array<RouteRecordRaw> = [
     } as RouteMeta,
   },
   {
+    path: '/pitch',
+    name: 'pitch',
+    component: {
+      name: 'PitchRedirect',
+      setup() {
+        if (typeof window !== 'undefined') {
+          window.location.replace(PITCH_URL);
+        }
+        return () => null;
+      },
+    },
+    meta: {
+      title: 'Pitch',
+      description: 'External pitch presentation',
+      layout: 'default',
+    } as RouteMeta,
+  },
+  {
+    path: '/connecting',
+    name: 'Connecting',
+    component: () => import('@/components/Connecting.vue'),
+    meta: {
+      title: 'Connecting',
+      description: 'Initialize the mesh connection flow',
+      layout: 'full-screen',
+    } as RouteMeta,
+  },
+  {
+    path: '/docs',
+    name: 'SystemDocuments',
+    component: () => import('@/components/SysDocs.vue'),
+    meta: {
+      title: 'System Documents',
+      description: 'Library of system documents',
+      layout: 'full-screen',
+    } as RouteMeta,
+  },
+  {
+    path: '/sys-doc',
+    redirect: { name: 'SystemDocuments' },
+    meta: {
+      title: 'System Documents',
+      description: 'Alias for the system documents library',
+      layout: 'full-screen',
+    } as RouteMeta,
+  },
+  {
+    path: '/sys-docs',
+    redirect: { name: 'SystemDocuments' },
+    meta: {
+      title: 'System Documents',
+      description: 'Alias for the system documents library',
+      layout: 'full-screen',
+    } as RouteMeta,
+  },
+  {
+    path: '/sysdocs',
+    redirect: { name: 'SystemDocuments' },
+    meta: {
+      title: 'System Documents',
+      description: 'Alias for the system documents library',
+      layout: 'full-screen',
+    } as RouteMeta,
+  },
+  {
+    path: '/create-my-world',
+    name: 'CreateMyWorld',
+    component: () => import('@/views/CreateMyWorld.vue'),
+    meta: {
+      title: 'Create My World',
+      description: 'Create a world and complete grounding onboarding',
+      layout: 'full-screen',
+    } as RouteMeta,
+  },
+  {
+    path: '/grounding',
+    name: 'Grounding',
+    component: () => import('@/views/Grounding.vue'),
+    meta: {
+      title: 'Grounding',
+      description: 'Initialize grounding payments and node activation',
+      layout: 'full-screen',
+    } as RouteMeta,
+  },
+  {
+    path: '/no-bank',
+    name: 'NoBank',
+    component: () => import('@/views/NoBank.vue'),
+    meta: {
+      title: 'No Bank',
+      description: 'No-bank access route using peer-vouched sovereign grounding',
+      layout: 'full-screen',
+    } as RouteMeta,
+  },
+  {
+    path: '/global-eminent-domain',
+    name: 'GlobalEminentDomain',
+    component: () => import('@/components/GlobalEminentDomain.vue'),
+    meta: {
+      title: 'Global Eminent Domain',
+      description: 'Sovereign decree reclaiming the terrestrial substrate',
+      layout: 'full-screen',
+    } as RouteMeta,
+  },
+  {
+    path: '/pinchin',
+    name: 'Pinchin',
+    component: () => import('@/components/PinchIn.vue'),
+    meta: {
+      title: 'PinchIn',
+      description: 'Support checkout for friends and family',
+      layout: 'full-screen',
+    } as RouteMeta,
+  },
+  {
+    path: '/meetme',
+    alias: ['/imelive'],
+    name: 'MeetMe',
+    component: () => import('@/components/ImeLiveChat.vue'),
+    meta: {
+      title: 'MeetMe',
+      description: 'Live mesh video chat',
+      layout: 'full-screen',
+    } as RouteMeta,
+  },
+  {
+    path: '/imeonline',
+    alias: ['/imeonlne'],
+    name: 'ImeOnline',
+    component: () => import('@/components/ImeLiveChat.vue'),
+    meta: {
+      title: 'Ime Online',
+      description: 'Live mesh video chat landing page',
+      layout: 'full-screen',
+    } as RouteMeta,
+  },
+  {
+    path: '/thank-you',
+    name: 'ThankYou',
+    component: () => import('@/components/ThankYou.vue'),
+    meta: {
+      title: 'Thank You',
+      description: 'Grounding confirmation and gratitude',
+      layout: 'full-screen',
+    } as RouteMeta,
+  },
+  {
     path: '/onboarding',
     name: 'Onboarding',
     component: () => import('@/views/OnboardingView.vue'),
     meta: {
       title: 'Onboarding',
       description: 'User onboarding flow',
+      layout: 'full-screen',
+    } as RouteMeta,
+  },
+  {
+    path: '/developer-onboarding',
+    name: 'DeveloperOnboarding',
+    component: () => import('@/components/Developer_Onbording.vue'),
+    meta: {
+      title: 'Developer Onboarding',
+      description: 'Developer onboarding guide for the ISSAC Collaborative and iopic.world ecosystem',
       layout: 'full-screen',
     } as RouteMeta,
   },
@@ -181,18 +515,44 @@ const routes: Array<RouteRecordRaw> = [
     path: '/playlist',
     name: 'playlist',
     component: {
-      name: 'PlaylistRedirect',
+      name: 'PlaylistEmbed',
       setup() {
-        if (typeof window !== 'undefined') {
-          window.open(PLAYLIST_URL, '_blank', 'noopener,noreferrer');
-          window.history.replaceState({}, '', '/');
-        }
-        return () => null;
+        return () =>
+          h('div', {
+            style: {
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              minHeight: '100vh',
+              padding: '24px',
+              background:
+                'radial-gradient(circle at top, rgba(34,211,238,0.18), transparent 32%), linear-gradient(180deg, #030712, #0a1120 50%, #040b11)',
+            },
+          }, [
+            h('iframe', {
+              src: PLAYLIST_URL,
+              title: 'IOPIC playlist',
+              frameborder: '0',
+              allow:
+                'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share',
+              referrerpolicy: 'strict-origin-when-cross-origin',
+              allowfullscreen: true,
+              style: {
+                width: '100%',
+                maxWidth: '980px',
+                height: '560px',
+                border: '1px solid rgba(103, 232, 249, 0.28)',
+                borderRadius: '20px',
+                background: 'rgba(2, 6, 23, 0.8)',
+                boxShadow: '0 0 32px rgba(34, 211, 238, 0.17)',
+              },
+            }),
+          ]);
       },
     },
     meta: {
       title: 'Playlist',
-      description: 'Opens the requested YouTube playlist',
+      description: 'Embedded YouTube playlist',
       layout: 'default',
     } as RouteMeta,
   },
@@ -200,18 +560,44 @@ const routes: Array<RouteRecordRaw> = [
     path: '/music',
     name: 'music',
     component: {
-      name: 'MusicRedirect',
+      name: 'MusicEmbed',
       setup() {
-        if (typeof window !== 'undefined') {
-          window.open(MUSIC_URL, '_blank', 'noopener,noreferrer');
-          window.history.replaceState({}, '', '/');
-        }
-        return () => null;
+        return () =>
+          h('div', {
+            style: {
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              minHeight: '100vh',
+              padding: '24px',
+              background:
+                'radial-gradient(circle at top, rgba(34,211,238,0.18), transparent 32%), linear-gradient(180deg, #030712, #0a1120 50%, #040b11)',
+            },
+          }, [
+            h('iframe', {
+              src: MUSIC_URL,
+              title: 'IOPIC music playlist',
+              frameborder: '0',
+              allow:
+                'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share',
+              referrerpolicy: 'strict-origin-when-cross-origin',
+              allowfullscreen: true,
+              style: {
+                width: '100%',
+                maxWidth: '980px',
+                height: '560px',
+                border: '1px solid rgba(103, 232, 249, 0.28)',
+                borderRadius: '20px',
+                background: 'rgba(2, 6, 23, 0.8)',
+                boxShadow: '0 0 32px rgba(34, 211, 238, 0.17)',
+              },
+            }),
+          ]);
       },
     },
     meta: {
       title: 'Music',
-      description: 'Opens the requested YouTube music playlist',
+      description: 'Embedded YouTube music playlist',
       layout: 'default',
     } as RouteMeta,
   },
@@ -279,8 +665,9 @@ const routes: Array<RouteRecordRaw> = [
   },
   {
     path: '/banking',
+    alias: ['/connect-bank'],
     name: 'Banking',
-    component: () => import('@/components/BankLink.vue'),
+    component: () => import('@/views/Banking.vue'),
     meta: {
       title: 'Banking',
       description: 'Bank account linking and settlement',
@@ -338,6 +725,40 @@ const routes: Array<RouteRecordRaw> = [
       requiresTrustedDevice: true,
       title: 'My World',
       description: 'Personal mesh dashboard',
+      layout: 'default',
+    } as RouteMeta,
+  },
+  {
+    path: '/10-things-to-do-when-real',
+    alias: ['/ten-things-to-do-when-real', '/node-activation'],
+    name: 'TenThingsToDoWhenReal',
+    component: () => import('@/components/10ThingToDoWhenReal.vue'),
+    meta: {
+      title: '10 Things to Do When Real',
+      description: 'Foundational sovereign node activation checklist',
+      layout: 'default',
+    } as RouteMeta,
+  },
+  {
+    path: '/10-things-checklist',
+    name: 'TenThingsChecklist',
+    component: () => import('@/components/10ThingsCheckList.vue'),
+    meta: {
+      title: '10 Things Checklist',
+      description: 'Interactive sovereign node readiness checklist',
+      layout: 'default',
+    } as RouteMeta,
+  },
+  {
+    path: '/my-city',
+    alias: ['/mycity'],
+    name: 'MyCity',
+    component: () => import('@/components/MyCityView.vue'),
+    meta: {
+      requiresAuth: true,
+      requiresTrustedDevice: true,
+      title: 'My City',
+      description: 'Street view and locality explorer for the current city',
       layout: 'default',
     } as RouteMeta,
   },
@@ -402,6 +823,18 @@ const routes: Array<RouteRecordRaw> = [
     } as RouteMeta,
   },
   {
+    path: '/io-world-market',
+    name: 'IOWorldMarket',
+    component: () => import('@/components/IOWorldMarket.vue'),
+    meta: {
+      requiresAuth: true,
+      requiresTrustedDevice: true,
+      title: 'IO World Market',
+      description: 'Sovereign marketplace for IO assets and governed exchange',
+      layout: 'default',
+    } as RouteMeta,
+  },
+  {
     path: '/create-group',
     name: 'CreateGroup',
     component: () => import('@/components/CreateGroup.vue'),
@@ -460,6 +893,17 @@ const routes: Array<RouteRecordRaw> = [
     } as RouteMeta,
   },
   {
+    path: '/1-true-law',
+    alias: ['/true-law', '/one-true-law'],
+    name: 'OneTrueLaw',
+    component: () => import('@/views/1TrueLaw.vue'),
+    meta: {
+      title: 'One True Law',
+      description: 'The constitutional declaration of the Virtual Real Earth',
+      layout: 'full-screen',
+    } as RouteMeta,
+  },
+  {
     path: '/logic-of-life',
     name: 'LogicOfLife',
     component: () => import('@/components/LogicOfLife.vue'),
@@ -507,7 +951,7 @@ const routes: Array<RouteRecordRaw> = [
     component: () => import('@/views/PdfLibraryView.vue'),
     meta: {
       title: 'System Documents',
-      description: 'PDF viewer for documents stored in /public/sysdocs',
+      description: 'PDF viewer for documents stored in Firebase Storage /pdfs',
       layout: 'default',
     } as RouteMeta,
   },
@@ -588,16 +1032,6 @@ const routes: Array<RouteRecordRaw> = [
     } as RouteMeta,
   },
   {
-    path: '/podcast',
-    name: 'Podcast',
-    component: () => import('@/components/Podcasts.vue'),
-    meta: {
-      title: 'Podcast',
-      description: 'Iopic podcast and media links',
-      layout: 'default',
-    } as RouteMeta,
-  },
-  {
     path: '/podcasts',
     name: 'podcasts',
     component: () => import('@/components/Podcasts.vue'),
@@ -654,6 +1088,16 @@ const router: Router = createRouter({
 router.beforeEach(async (to, from, next) => {
   try {
     if (isImeRoute(to)) {
+      if (to.path === '/ime/login' || to.path === '/ime/login/') {
+        return next();
+      }
+
+      const isSessionValid = await ensureImeAuthSession(auth);
+      if (!isSessionValid) {
+        console.warn(`[Router] Unauthorized IME access to route: ${to.name ?? to.path}. Redirecting to home.`);
+        return next({ name: 'home' });
+      }
+
       return next();
     }
 

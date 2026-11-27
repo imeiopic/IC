@@ -42,4 +42,10 @@ describe('uploadBiometricImageWithTimeout', () => {
 
     await expect(uploadBiometricImageWithTimeout(upload, 50)).resolves.toEqual({ ok: false, timedOut: false });
   });
+
+  it('treats plain-object runtime transport errors as non-fatal upload failures', async () => {
+    const upload = () => Promise.reject({ message: 'Could not establish connection. Receiving end does not exist.' });
+
+    await expect(uploadBiometricImageWithTimeout(upload, 50)).resolves.toEqual({ ok: false, timedOut: false });
+  });
 });

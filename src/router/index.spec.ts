@@ -16,6 +16,13 @@ describe('entity onboarding routing', () => {
     expect(resolved.matched.some((record) => record.path === '/books')).toBe(true);
   });
 
+  it('exposes a pitch route for the published presentation', () => {
+    const resolved = router.resolve({ path: '/pitch' });
+
+    expect(resolved.name).toBe('pitch');
+    expect(resolved.matched.some((record) => record.path === '/pitch')).toBe(true);
+  });
+
   it('exposes an entity route for completed onboarding', () => {
     const resolved = router.resolve({ path: '/entity' });
 
@@ -23,12 +30,23 @@ describe('entity onboarding routing', () => {
     expect(resolved.matched.some((record) => record.path === '/entity')).toBe(true);
   });
 
-  it('exposes onboarding and face-login routes for the join flow', () => {
+  it('exposes create-my-world, grounding, and onboarding routes for the join flow', () => {
+    const createWorldResolved = router.resolve({ path: '/create-my-world' });
+    const groundingResolved = router.resolve({ path: '/grounding' });
     const onboardingResolved = router.resolve({ path: '/onboarding' });
     const faceLoginResolved = router.resolve({ path: '/facelogin' });
 
+    expect(createWorldResolved.name).toBe('CreateMyWorld');
+    expect(groundingResolved.name).toBe('Grounding');
     expect(onboardingResolved.name).toBe('Onboarding');
     expect(faceLoginResolved.name).toBe('FaceEntry');
+  });
+
+  it('exposes the sovereign decree route for the global eminent domain page', () => {
+    const resolved = router.resolve({ path: '/global-eminent-domain' });
+
+    expect(resolved.name).toBe('GlobalEminentDomain');
+    expect(resolved.matched.some((record) => record.path === '/global-eminent-domain')).toBe(true);
   });
 
   it('exposes a My World route for post-login navigation', () => {

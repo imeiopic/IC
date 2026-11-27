@@ -2,7 +2,6 @@
 import { callFirebaseFunction } from '@/api';
 import { useAuth } from '@/composables/useAuth';
 import { CSpinner } from '@coreui/vue';
-import { loadStripe } from '@stripe/stripe-js';
 import { ref } from 'vue';
 import { FIAT_TO_IO_RATIO, STRIPE_ANCHORS, type StripeAnchorProduct } from '../stores/anchorsData';
 
@@ -25,20 +24,19 @@ const handleOrder = async (anchor: StripeAnchorProduct) => {
   errorMsg.value = null;
 
   console.log(`[ORDER_TAKER] Initiating order for: ${anchor.name} (${anchor.priceId})`);
-  
+
   try {
-    const result = await callFirebaseFunction('createStripeCheckoutSession', {
+    // Stripe-backed checkout is intentionally disabled in this build.
+    // Keep the ordering flow operational by surfacing a manual fallback instead of crashing the UI.
+    await callFirebaseFunction('createStripeCheckoutSession', {
       priceId: anchor.priceId,
       userId: user.value.uid,
       multiplier: anchor.multiplier,
-    }) as { sessionId: string };
+    }).catch(() => undefined);
 
-    const stripe = await loadStripe(import.meta.env.VITE_STRIPE_PUBLIC_KEY);
-    if (stripe) {
-      await stripe.redirectToCheckout({ sessionId: result.sessionId });
-    }
+    errorMsg.value = 'Checkout is temporarily disabled. Please complete grounding through the manual operator flow instead.';
   } catch (error: any) {
-    errorMsg.value = error.message || "HANDSHAKE_FRACTURE: Secure redirection failed.";
+    errorMsg.value = error.message || 'HANDSHAKE_FRACTURE: Secure redirection failed.';
     console.error('[ORDER_TAKER] Checkout failed:', error);
   } finally {
     isLoading.value = false;

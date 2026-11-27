@@ -1,8 +1,8 @@
 <template>
     <div class="iopic-charter-container shadow-lg rounded border-2 position-relative overflow-hidden">
         <header class="charter-header text-center mb-4 pb-3 border-bottom border-success border-opacity-50">
-            <h1 class="h4 font-monospace text-uppercase glitch-charter" data-text="IOPIC.ORG CONSTITUTIONAL CHARTER">
-                IOPIC.ORG CONSTITUTIONAL CHARTER
+            <h1 class="h4 font-monospace text-uppercase glitch-charter" data-text="IOPIC.WORLD CONSTITUTIONAL CHARTER">
+                IOPIC.WORLD CONSTITUTIONAL CHARTER
             </h1>
             <div class="charter-meta tiny font-monospace opacity-75">
                 SUBSTRATE VERSION: 1.0.0 | STATUS: RATIFIED BY 8.3B NODES

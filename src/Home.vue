@@ -107,14 +107,15 @@
           </div>
 
           <div class="modal-body p-0">
-            <video
-              class="w-100 d-block"
-              autoplay
-              muted
-              playsinline
-              controls
-              :src="introVideoSrc"
-            ></video>
+            <iframe
+              class="w-100 d-block intro-video-embed"
+              :src="introVideoEmbedUrl"
+              title="IOPIC intro video"
+              frameborder="0"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+              referrerpolicy="strict-origin-when-cross-origin"
+              allowfullscreen
+            ></iframe>
           </div>
         </div>
       </div>
@@ -178,12 +179,11 @@
 
 <script setup lang="ts">
 import { ref, onMounted, computed, onUnmounted } from 'vue';
-import { db, storage as firebaseStorage } from './firebase';
+import { db } from './firebase';
 import { doc, onSnapshot } from 'firebase/firestore';
-import { getDownloadURL, getStorage, ref as storageRef, uploadString } from 'firebase/storage';
+import { getStorage, ref as storageRef, uploadString } from 'firebase/storage';
 import { useAuth } from './useAuth';
 import { useRouter, useRoute } from 'vue-router';
-import { getFirebaseStorageUrl } from '@/lib/storageMedia';
 // @ts-ignore
 import ioLogo from './assets/images/icon.png';
 import { CDropdown, CDropdownToggle, CDropdownMenu, CDropdownItem, CTooltip } from '@coreui/vue';
@@ -196,16 +196,7 @@ const isSynced = ref(false);
 const show16ThreadStory = ref(false);
 const onboardingStep = ref(0);
 const nodeCount = ref(849202);
-const introVideoSrc = ref(getFirebaseStorageUrl('videos/iopicworld.mp4'));
-
-const resolveIntroVideoSrc = async () => {
-  try {
-    introVideoSrc.value = await getDownloadURL(storageRef(firebaseStorage, 'videos/iopicworld.mp4'));
-  } catch (error) {
-    console.warn('[Home] Falling back to the direct Firebase Storage URL.', error);
-    introVideoSrc.value = getFirebaseStorageUrl('videos/iopicworld.mp4');
-  }
-};
+const introVideoEmbedUrl = 'https://www.youtube.com/embed/KnhLO6M7AsI?si=Uhz_uBSk4PozOPwC';
 
 // Hardware Refs
 const videoFeed = ref<HTMLVideoElement | null>(null);
@@ -281,7 +272,6 @@ const logout = async () => {
 };
 
 onMounted(() => {
-  resolveIntroVideoSrc();
   const statsRef = doc(db, 'system', 'global_stats');
   onSnapshot(statsRef, (doc) => {
     if (doc.exists()) nodeCount.value = doc.data().totalNodes;

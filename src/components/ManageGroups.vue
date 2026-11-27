@@ -91,8 +91,25 @@
           <div class="quote-value">{{ groundingQuote.usd }} USD / {{ groundingQuote.io }} IO</div>
         </div>
 
+        <div v-if="selectedGroup" class="economics-box">
+          <div class="economics-row">
+            <span>Entry fee</span>
+            <strong>${{ selectedGroup.entryFee || 0 }}</strong>
+          </div>
+          <div class="economics-row">
+            <span>Platform model</span>
+            <strong>{{ selectedGroup.platformModel }}</strong>
+          </div>
+          <div class="economics-row">
+            <span>Net/member</span>
+            <strong>${{ calculateEntryEconomics(selectedGroup).netRevenuePerMember.toFixed(2) }}</strong>
+          </div>
+        </div>
+
         <div class="action-row">
-          <button class="primary-button" @click="markGroupPaid(selectedGroup.id)">PAY_GROUNDING</button>
+          <button class="primary-button" :disabled="isPayingGroup" @click="markGroupPaid(selectedGroup.id)">
+            {{ isPayingGroup ? 'PROCESSING...' : 'PAY_GROUNDING' }}
+          </button>
           <button class="secondary-button" @click="sendInvite(selectedGroup.id)">SEND_INVITE</button>
         </div>
 
@@ -105,18 +122,37 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { useRouter } from 'vue-router';
-import { getGroundingFee, readMyGroups, writeMyGroups, type GroupFundingMode, type MyGroup } from '@/utils/myGroups';
+import {
+  calculateGroupEconomics,
+  getGroundingFee,
+  initiateGroupEntryCheckout,
+  readMyGroups,
+  writeMyGroups,
+  type GroupFundingMode,
+  type MyGroup,
+} from '@/utils/myGroups';
 
 const router = useRouter();
 const logoInput = ref<HTMLInputElement | null>(null);
 const isDragging = ref(false);
 const groups = ref<MyGroup[]>(readMyGroups());
 const selectedGroupId = ref<string>(groups.value[0]?.id || '');
+const isPayingGroup = ref(false);
 
 const selectedGroup = computed(() => groups.value.find((group) => group.id === selectedGroupId.value) || null);
 const groundingQuote = computed(() => getGroundingFee(selectedGroup.value?.members || 1));
 const totalMembers = computed(() => groups.value.reduce((total, group) => total + group.members, 0));
 const fundingSummary = computed(() => groups.value.filter((group) => group.fundingMode === 'grounding').length);
+const calculateEntryEconomics = (group: MyGroup) =>
+  calculateGroupEconomics({
+    entryFee: group.entryFee,
+    members: group.members,
+    entryModel: group.entryModel,
+    platformModel: group.platformModel,
+    platformFeeMonthly: group.platformFeeMonthly,
+    platformFeePerMember: group.platformFeePerMember,
+    platformTakePercent: group.platformTakePercent,
+  });
 
 const syncGroups = (nextGroups: MyGroup[]) => {
   groups.value = nextGroups;
@@ -192,8 +228,26 @@ const updateMemberCount = (groupId: string, value: number) => {
   syncGroups(groups.value.map((group) => group.id === groupId ? { ...group, members: Math.max(1, value) } : group));
 };
 
-const markGroupPaid = (groupId: string) => {
-  syncGroups(groups.value.map((group) => group.id === groupId ? { ...group, status: 'active', fundingMode: 'grounding' } : group));
+const markGroupPaid = async (groupId: string) => {
+  const targetGroup = groups.value.find((group) => group.id === groupId);
+  if (!targetGroup) {
+    return;
+  }
+
+  const nextGroup = { ...targetGroup, status: 'active', fundingMode: 'grounding' };
+  syncGroups(groups.value.map((group) => (group.id === groupId ? nextGroup : group)));
+
+  isPayingGroup.value = true;
+  try {
+    await initiateGroupEntryCheckout(nextGroup);
+  } catch (error) {
+    console.error('[ManageGroups] Entry checkout failed:', error);
+    const reverted = groups.value.map((group) => (group.id === groupId ? { ...group, status: 'draft', fundingMode: 'invitee' } : group));
+    syncGroups(reverted);
+    alert(error instanceof Error ? error.message : 'Group checkout failed.');
+  } finally {
+    isPayingGroup.value = false;
+  }
 };
 
 const sendInvite = (groupId: string) => {
@@ -491,6 +545,28 @@ select {
   border: 1px solid rgba(125, 211, 252, 0.14);
   border-radius: 14px;
   padding: 1rem;
+}
+
+.economics-box {
+  margin-top: 14px;
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(125, 211, 252, 0.12);
+  background: rgba(8, 15, 25, 0.8);
+}
+
+.economics-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 0.8rem;
+  color: #dbeafe;
+}
+
+.economics-row strong {
+  color: #ecfeff;
 }
 
 .quote-label {

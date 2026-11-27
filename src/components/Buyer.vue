@@ -73,15 +73,24 @@ const handlePurchase = async (item: any) => {
           <CCardHeader class="font-black italic text-info">ACQUISITION_LEDGER</CCardHeader>
           <CCardBody>
             <h4 class="text-info font-black">{{ selectedItem.name }}</h4>
+            <p class="text-zinc-300 small mb-3">{{ selectedItem.description }}</p>
+            <div class="d-flex justify-content-between align-items-center mb-3">
+              <span class="tiny text-zinc-500 uppercase">Price</span>
+              <span class="text-success fw-black">{{ selectedItem.price }} IO$</span>
+            </div>
             <p v-if="purchaseError" class="small text-warning" role="alert">
               {{ purchaseError }}
             </p>
-            <CButton class="w-100 py-3 font-black" color="info" @click="handlePurchase(selectedItem)">
+            <CButton class="w-100 py-3 font-black mb-2" color="info" @click="handlePurchase(selectedItem)">
               CONFIRM_ACQUISITION
+            </CButton>
+            <CButton class="w-100 py-3 font-black" color="secondary" variant="outline" @click="selectedItem = null">
+              CLOSE
             </CButton>
           </CCardBody>
         </CCard>
       </CCol>
     </CRow>
+
   </CContainer>
 </template>

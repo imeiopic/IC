@@ -32,24 +32,53 @@ export default defineConfig({
     reportCompressedSize: false,
     rollupOptions: {
       output: {
-        manualChunks(id) {
-          if (!id.includes('node_modules')) return;
-
-          const normalizedPath = id.split('node_modules/')[1] ?? '';
-          const pkgName = normalizedPath.split('/')[0];
-
-          if (pkgName.startsWith('@firebase') || pkgName === 'firebase') return 'vendor-firebase';
-          if (pkgName === 'vue' || pkgName === 'vue-router' || pkgName === 'pinia') return 'vendor-vue';
-          if (pkgName === 'chart.js' || pkgName === 'vue-chartjs') return 'vendor-chart';
-          if (pkgName === 'three' || pkgName === 'leaflet' || pkgName === '@googlemaps' || pkgName === 'mermaid' || pkgName === 'face-api.js' || pkgName === 'qr-scanner') return 'vendor-visual';
-          if (pkgName === 'ethers' || pkgName === 'stripe' || pkgName === 'zod') return 'vendor-crypto';
-          if (pkgName.startsWith('@coreui') || pkgName === 'bootstrap' || pkgName === 'bootstrap-icons') return 'vendor-ui';
-          if (pkgName.startsWith('@sentry') || pkgName === 'mitt') return 'vendor-runtime';
-
-          return 'vendor-commons';
-        }
+        manualChunks: {
+          'vendor-firebase': [
+            'firebase',
+            '@firebase/app',
+            '@firebase/auth',
+            '@firebase/firestore',
+            '@firebase/storage',
+            '@firebase/messaging',
+            '@firebase/analytics',
+          ],
+          'vendor-pdf': [
+            'pdfjs-dist',
+            'pdf-lib',
+          ],
+          'vendor-vue': [
+            'vue',
+            'vue-router',
+            'pinia',
+          ],
+          'vendor-visual': [
+            'three',
+            'leaflet',
+            '@googlemaps/js-api-loader',
+            'mermaid',
+            'face-api.js',
+            'qr-scanner',
+          ],
+          'vendor-crypto': [
+            'ethers',
+            'stripe',
+            'zod',
+          ],
+          'vendor-ui': [
+            '@coreui/vue',
+            '@coreui/coreui',
+            'bootstrap',
+            'bootstrap-icons',
+          ],
+          'vendor-charts': [
+            'chart.js',
+            'vue-chartjs',
+          ],
+        },
+        chunkFileNames: 'assets/js/[name]-[hash].js',
+        entryFileNames: 'assets/js/[name]-[hash].js',
       }
     },
-    chunkSizeWarningLimit: 600
+    chunkSizeWarningLimit: 1000
   }
 });
